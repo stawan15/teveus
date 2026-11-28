@@ -1,11 +1,27 @@
 {
-  "latest": "0.39.3",
+  "latest": "0.39.4",
   "versions": [
     {
       "version": "Unreleased",
       "date": null,
-      "url": "https://github.com/stawan15/teveus/compare/v0.39.3...HEAD",
+      "url": "https://github.com/stawan15/teveus/compare/v0.39.4...HEAD",
       "sections": []
+    },
+    {
+      "version": "0.39.4",
+      "date": "2026-11-28",
+      "url": "https://github.com/stawan15/teveus/compare/v0.39.3...v0.39.4",
+      "sections": [
+        {
+          "title": "Fixed",
+          "items": [
+            {
+              "text": "Clicking any tool block now expands or collapses it immediately even when global expand (`ctrl+o`) is active, and toggling `ctrl+o` resets per-block overrides cleanly.",
+              "items": []
+            }
+          ]
+        }
+      ]
     },
     {
       "version": "0.39.3",

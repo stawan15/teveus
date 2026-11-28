@@ -244,10 +244,16 @@ func (m *Model) toggleToolAt(line int) {
 				if j < i {
 					for k := j; k <= i; k++ {
 						m.blocks[k].open = true
+						m.blocks[k].closed = false
 						m.blocks[k].invalidate()
 					}
+				} else if m.r.expand {
+					b.closed = !b.closed
+					b.open = false
+					b.invalidate()
 				} else {
 					b.open = !b.open
+					b.closed = false
 					b.invalidate()
 				}
 				m.refresh()

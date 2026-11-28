@@ -1305,6 +1305,8 @@ func (m *Model) toggleDetails() tea.Cmd {
 	m.settings.ToolDetail = m.r.expand
 	saveSettings(m.settings)
 	for _, b := range m.blocks {
+		b.open = false
+		b.closed = false
 		b.invalidate()
 	}
 	m.refresh()

@@ -51,6 +51,7 @@ type block struct {
 	state    toolState
 	nested   bool
 	open     bool // expanded by clicking
+	closed   bool // collapsed by clicking when global expand is on
 	started  time.Time
 	finished time.Time
 
@@ -581,7 +582,7 @@ func (r *renderer) renderReadChain(chain []*block, width int) string {
 // toolBody renders the details under a tool call: diffs for edits, todo
 // lists, and a preview of the output.
 func (r *renderer) toolBody(b *block, width int) []string {
-	expand := r.expand || b.open
+	expand := (r.expand && !b.closed) || b.open
 	maxLines := 12
 	if expand {
 		maxLines = 60

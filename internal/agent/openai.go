@@ -330,8 +330,15 @@ func (c *openaiClient) Stream(ctx context.Context, req Request, emit func(Chunk)
 			cl.tc.ID = fmt.Sprintf("call_%d", n) // some providers omit IDs
 		}
 		args := strings.TrimSpace(cl.args.String())
-		if args == "" || !json.Valid([]byte(args)) {
+		if args == "" {
 			args = "{}"
+		} else if !json.Valid([]byte(args)) {
+			// The stream stopped mid-object: the provider hit its output limit
+			// or the connection dropped. Replacing it with "{}" runs the tool
+			// with no arguments and tells the model nothing, so it retries the
+			// same way — one of the ways a long turn ends in the middle with
+			// nothing done. Keep the broken text, and let runTool say so.
+			out.TruncatedArgs = append(out.TruncatedArgs, cl.tc.Name)
 		}
 		cl.tc.Input = json.RawMessage(args)
 		out.ToolCalls = append(out.ToolCalls, cl.tc)

@@ -534,7 +534,23 @@ func globRegexp(g string) (*regexp.Regexp, error) {
 }
 
 func parseInput(raw json.RawMessage) map[string]any {
-	in := map[string]any{}
-	json.Unmarshal(raw, &in)
+	in, _ := parseInputChecked(raw)
 	return in
+}
+
+// parseInputChecked reads a tool call's arguments and says so when they aren't
+// JSON. A provider that hits its output limit, or a connection that drops,
+// leaves the object cut off mid-key. Unmarshalling that into a map silently
+// gives the tool no arguments, so it fails with something like "file_path is
+// empty" — the model retries the same way and burns the turn. Telling it the
+// arguments were unusable is what lets it try again properly.
+func parseInputChecked(raw json.RawMessage) (map[string]any, error) {
+	in := map[string]any{}
+	if len(raw) == 0 {
+		return in, nil
+	}
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return in, err
+	}
+	return in, nil
 }

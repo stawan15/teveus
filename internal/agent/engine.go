@@ -988,7 +988,21 @@ func (e *Engine) loop(ctx context.Context, client Client, modelID string, conv c
 			break
 		}
 		var results []toolResult
-		if resp.Stop == "max_tokens" || resp.Stop == "length" {
+		if len(resp.TruncatedArgs) > 0 {
+			// A cut-off argument object can't be run: the tool would get no
+			// arguments and fail for a reason the model can't see. Tell it the
+			// call was cut off and let it send the call again, smaller.
+			for i := range resp.ToolCalls {
+				out := "Not run: this call's arguments were cut off when the reply ended, so they aren't valid JSON."
+				if i < len(resp.TruncatedArgs) {
+					out += " Send " + resp.TruncatedArgs[i] + " again"
+				} else {
+					out += " Send the call again"
+				}
+				out += ", with smaller arguments or split across several calls."
+				results = append(results, toolResult{out, true})
+			}
+		} else if resp.Stop == "max_tokens" || resp.Stop == "length" {
 			// The reply hit the output limit, so the last call's input may be
 			// cut short: run nothing and ask for it again, smaller.
 			for range resp.ToolCalls {
@@ -1069,7 +1083,13 @@ func (e *Engine) runTool(ctx context.Context, tc ToolCall, toolset []tool, paren
 		return fmt.Sprintf("Unknown tool %q.", tc.Name), true
 	}
 
-	in := parseInput(tc.Input)
+	in, argErr := parseInputChecked(tc.Input)
+	if argErr != nil {
+		// The call arrived cut off, which is what a provider does when it hits
+		// its output limit. Running it with no arguments makes the tool fail
+		// for the wrong reason ("file_path is empty"), so say what happened.
+		return fmt.Sprintf("Not run: this call's arguments were cut off (%v), so they aren't valid JSON. Send it again, with the arguments smaller or split across several calls.", argErr), true
+	}
 	rule := e.perm.check(t.def.Name, in)
 	if rule == "deny" {
 		return "Blocked by the user's permission rules. Don't retry it or work around it; tell the user what you needed.", true
@@ -1106,7 +1126,19 @@ func (e *Engine) runTool(ctx context.Context, tc ToolCall, toolset []tool, paren
 		switch {
 		case mode == "plan" && t.access != readOnly && t.access != network:
 			return "Plan mode is read-only. Describe the change in your plan instead of making it.", true
-		case mode == "auto" || mode == "bypassPermissions" || rule == "allow":
+		case rule == "allow":
+		case outside && t.access != readOnly:
+			// Outside the project is asked about in every mode, autopilot
+			// included: autopilot covers the work in the folder you opened, not
+			// a write to the rest of the disk. A saved allow rule still counts,
+			// because the user wrote it.
+			if r := e.ask(ctx, t, tc); !r.allow {
+				e.mu.Lock()
+				e.stopTurn = true
+				e.mu.Unlock()
+				return "The user didn't allow that. Don't try another way to touch a file outside the project; tell them what you needed.", true
+			}
+		case mode == "auto" || mode == "bypassPermissions":
 		case always && !outside:
 		case mode == "acceptEdits" && t.access == editsFiles && !outside:
 		default:

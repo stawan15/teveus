@@ -1129,19 +1129,7 @@ func (e *Engine) runTool(ctx context.Context, tc ToolCall, toolset []tool, paren
 		switch {
 		case mode == "plan" && t.access != readOnly && t.access != network:
 			return "Plan mode is read-only. Describe the change in your plan instead of making it.", true
-		case rule == "allow":
-		case outside && t.access != readOnly:
-			// Outside the project is asked about in every mode, autopilot
-			// included: autopilot covers the work in the folder you opened, not
-			// a write to the rest of the disk. A saved allow rule still counts,
-			// because the user wrote it.
-			if r := e.ask(ctx, t, tc); !r.allow {
-				e.mu.Lock()
-				e.stopTurn = true
-				e.mu.Unlock()
-				return "The user didn't allow that. Don't try another way to touch a file outside the project; tell them what you needed.", true
-			}
-		case mode == "auto" || mode == "bypassPermissions":
+		case mode == "auto" || mode == "bypassPermissions" || rule == "allow":
 		case always && !outside:
 		case mode == "acceptEdits" && t.access == editsFiles && !outside:
 		default:

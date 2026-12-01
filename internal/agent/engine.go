@@ -988,7 +988,24 @@ func (e *Engine) loop(ctx context.Context, client Client, modelID string, conv c
 			break
 		}
 		var results []toolResult
-		if resp.Stop == "max_tokens" || resp.Stop == "length" {
+		if len(resp.TruncatedArgs) > 0 {
+			// A cut-off argument object can't be run: the tool would get no
+			// arguments and fail for a reason the model can't see. Tell it the
+			// call was cut off and let it send the call again, smaller.
+			for i := range resp.ToolCalls {
+				// Same sentence whether the cut-off came from the arguments not
+				// parsing or from the stop reason: both mean "send it again,
+				// smaller", and the model doesn't need to tell them apart.
+				out := "Not run: the reply reached the output limit, so this call's arguments were cut off and may be incomplete."
+				if i < len(resp.TruncatedArgs) {
+					out += " Send " + resp.TruncatedArgs[i] + " again"
+				} else {
+					out += " Send it again"
+				}
+				out += ", splitting large content (like a big file) into several smaller Write/Edit calls."
+				results = append(results, toolResult{out, true})
+			}
+		} else if resp.Stop == "max_tokens" || resp.Stop == "length" {
 			// The reply hit the output limit, so the last call's input may be
 			// cut short: run nothing and ask for it again, smaller.
 			for range resp.ToolCalls {
@@ -1069,7 +1086,13 @@ func (e *Engine) runTool(ctx context.Context, tc ToolCall, toolset []tool, paren
 		return fmt.Sprintf("Unknown tool %q.", tc.Name), true
 	}
 
-	in := parseInput(tc.Input)
+	in, argErr := parseInputChecked(tc.Input)
+	if argErr != nil {
+		// The call arrived cut off, which is what a provider does when it hits
+		// its output limit. Running it with no arguments makes the tool fail
+		// for the wrong reason ("file_path is empty"), so say what happened.
+		return fmt.Sprintf("Not run: this call's arguments were cut off (%v), so they aren't valid JSON. Send it again, with the arguments smaller or split across several calls.", argErr), true
+	}
 	rule := e.perm.check(t.def.Name, in)
 	if rule == "deny" {
 		return "Blocked by the user's permission rules. Don't retry it or work around it; tell the user what you needed.", true

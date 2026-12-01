@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+### Fixed
+
+- A tool call whose arguments arrive cut off no longer ends the turn with nothing done. When a provider hits its output limit mid-call — DeepSeek does this often — the arguments were replaced with an empty object, so the tool failed with "file_path is empty" and the model retried the same way. The model is now told the call was cut off, and to send it again in smaller pieces.
+
 ## [0.39.4] - 2026-11-28
 
 ### Fixed

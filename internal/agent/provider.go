@@ -131,6 +131,10 @@ type Response struct {
 	Reasoning json.RawMessage
 	Usage     Usage
 	Stop      string
+	// TruncatedArgs names the tool calls whose arguments arrived cut off, so
+	// the turn can tell the model to send them again instead of running them
+	// with nothing.
+	TruncatedArgs []string
 }
 
 type Usage struct {

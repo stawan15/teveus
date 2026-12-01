@@ -20,7 +20,9 @@ func TestAutoStillAsksForTheDangerousCases(t *testing.T) {
 		name, tool, args, wantInPrompt string
 	}{
 		{"a credential store", "Bash", `{"command":"cat ~/.ssh/id_rsa"}`, ""},
-		{"outside the project", "Write", `{"file_path":"/tmp/teveus-outside-probe/x","content":"y"}`, "outside"},
+		// Outside the project on every platform: t.TempDir() is elsewhere,
+		// where "/tmp" is the project's own temporary folder on Windows.
+		{"outside the project", "Write", `{"file_path": "` + filepath.Join(t.TempDir(), "outside", "x") + `", "content":"y"}`, "outside"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

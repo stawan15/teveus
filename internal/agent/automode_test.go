@@ -16,13 +16,16 @@ import (
 // user can't get back, and a model that was talked into it by a web page
 // shouldn't do it quietly.
 func TestAutoStillAsksForTheDangerousCases(t *testing.T) {
+	// A sibling of the working directory: unambiguously outside the project on
+	// every platform, unlike a fixed "/tmp", which Windows maps into it.
+	probeDir := t.TempDir()
+	outside := filepath.Join(filepath.Dir(probeDir), filepath.Base(probeDir)+"-outside", "x")
+
 	cases := []struct {
 		name, tool, args, wantInPrompt string
 	}{
 		{"a credential store", "Bash", `{"command":"cat ~/.ssh/id_rsa"}`, ""},
-		// Outside the project on every platform: t.TempDir() is elsewhere,
-		// where "/tmp" is the project's own temporary folder on Windows.
-		{"outside the project", "Write", `{"file_path": "` + filepath.Join(t.TempDir(), "outside", "x") + `", "content":"y"}`, "outside"},
+		{"outside the project", "Write", `{"file_path": "` + outside + `", "content":"y"}`, "outside"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

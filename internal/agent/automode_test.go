@@ -12,40 +12,43 @@ import (
 )
 
 // Auto mode runs the ordinary work without asking. These are the cases that
-// do still ask, which is by design: each of them can destroy something the
-// user can't get back, and a model that was talked into it by a web page
-// shouldn't do it quietly.
+// do still ask, which is by design: each can destroy something the user can't
+// get back, and a model talked into it by a web page shouldn't do it quietly.
 func TestAutoStillAsksForTheDangerousCases(t *testing.T) {
-	// A sibling of the working directory: unambiguously outside the project on
-	// every platform, unlike a fixed "/tmp", which Windows maps into it.
-	probeDir := t.TempDir()
-	outside := filepath.Join(filepath.Dir(probeDir), filepath.Base(probeDir)+"-outside", "x")
+	// The path is built from the engine's own directory: two t.TempDir() calls
+	// are not reliably siblings on Windows (short names, different drives).
+	run := func(t *testing.T, tool string, args func(dir string) string) bool {
+		s := &script{replies: []string{oaiText("ok")}}
+		srv := httptest.NewServer(s.handler(t, `{"data":[]}`))
+		defer srv.Close()
+		// One engine to learn the directory, then a fresh one for the turn.
+		_, dir := startEngine(t, "custom", Credential{BaseURL: srv.URL}, "custom/m", "auto")
+		s.replies = []string{oaiToolCall("c1", tool, args(dir)), oaiText("ok")}
+		r, _ := startEngine(t, "custom", Credential{BaseURL: srv.URL}, "custom/m", "auto")
+		r.e.Send("go")
+		r.until(true)
+		for _, ev := range r.events {
+			if _, ok := ev.(*claude.PermissionRequest); ok {
+				return true
+			}
+		}
+		return false
+	}
 
-	cases := []struct {
-		name, tool, args, wantInPrompt string
-	}{
-		{"a credential store", "Bash", `{"command":"cat ~/.ssh/id_rsa"}`, ""},
-		{"outside the project", "Write", `{"file_path": "` + outside + `", "content":"y"}`, "outside"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			s := &script{replies: []string{oaiToolCall("c1", tc.tool, tc.args), oaiText("ok")}}
-			srv := httptest.NewServer(s.handler(t, `{"data":[]}`))
-			defer srv.Close()
-			r, _ := startEngine(t, "custom", Credential{BaseURL: srv.URL}, "custom/m", "auto")
-			r.e.Send("go")
-			r.until(true) // allow anything asked
-			asked := false
-			for _, ev := range r.events {
-				if _, ok := ev.(*claude.PermissionRequest); ok {
-					asked = true
-				}
-			}
-			if !asked {
-				t.Fatal("auto mode did not ask")
-			}
-		})
-	}
+	t.Run("a credential store", func(t *testing.T) {
+		if !run(t, "Bash", func(string) string { return `{"command":"cat ~/.ssh/id_rsa"}` }) {
+			t.Fatal("auto mode did not ask")
+		}
+	})
+	t.Run("outside the project", func(t *testing.T) {
+		// Beside the working directory: unambiguously outside it on every OS.
+		if !run(t, "Write", func(dir string) string {
+			out := filepath.Join(filepath.Dir(dir), filepath.Base(dir)+"-outside", "x.txt")
+			return `{"file_path": "` + out + `", "content":"y"}`
+		}) {
+			t.Fatal("auto mode did not ask")
+		}
+	})
 }
 
 // And the ordinary work does not: a write inside the project, and a normal

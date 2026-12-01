@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+### Fixed
+
+- Autopilot asks before touching a file outside the project again. The mode check ran before the outside-the-project one, so a write anywhere on disk went through unprompted, while the docs promise that outside the folder always asks. A saved allow rule still counts, and a credential store is still never automatic.
+- A tool call whose arguments arrive cut off no longer ends the turn with nothing done. When a provider hits its output limit mid-call — DeepSeek does this often — the arguments were replaced with an empty object, so the tool failed with "file_path is empty" and the model retried the same way. The model is now told the call was cut off, and to send it again in smaller pieces.
+
 ## [0.39.4] - 2026-11-28
 
 ### Fixed

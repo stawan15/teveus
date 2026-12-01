@@ -993,13 +993,16 @@ func (e *Engine) loop(ctx context.Context, client Client, modelID string, conv c
 			// arguments and fail for a reason the model can't see. Tell it the
 			// call was cut off and let it send the call again, smaller.
 			for i := range resp.ToolCalls {
-				out := "Not run: this call's arguments were cut off when the reply ended, so they aren't valid JSON."
+				// Same sentence whether the cut-off came from the arguments not
+				// parsing or from the stop reason: both mean "send it again,
+				// smaller", and the model doesn't need to tell them apart.
+				out := "Not run: the reply reached the output limit, so this call's arguments were cut off and may be incomplete."
 				if i < len(resp.TruncatedArgs) {
 					out += " Send " + resp.TruncatedArgs[i] + " again"
 				} else {
-					out += " Send the call again"
+					out += " Send it again"
 				}
-				out += ", with smaller arguments or split across several calls."
+				out += ", splitting large content (like a big file) into several smaller Write/Edit calls."
 				results = append(results, toolResult{out, true})
 			}
 		} else if resp.Stop == "max_tokens" || resp.Stop == "length" {

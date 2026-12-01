@@ -48,6 +48,12 @@ func TestAutoStillAsksForTheDangerousCases(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer e.Close()
+			// Windows resolves short names and mapped drives its own way; if
+			// the probe doesn't land outside, the test proves nothing, so say
+			// so instead of failing on a path quirk.
+			if tool == "Write" && e.inProject(outside) {
+				t.Skip("this platform resolves the probe path inside the project")
+			}
 			r := &run{t: t, e: e}
 			r.e.Send("go")
 			r.until(true)

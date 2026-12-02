@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.39.5] - 2026-12-01
+
 ### Fixed
 
 - A tool call whose arguments arrive cut off no longer ends the turn with nothing done. When a provider hits its output limit mid-call — DeepSeek does this often — the arguments were replaced with an empty object, so the tool failed with "file_path is empty" and the model retried the same way. The model is now told the call was cut off, and to send it again in smaller pieces.
@@ -681,7 +683,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - Six themes including high contrast, three guidance levels, reduce motion, and full keyboard use.
 - A three-step first-run setup.
 
-[Unreleased]: https://github.com/stawan15/teveus/compare/v0.39.4...HEAD
+[Unreleased]: https://github.com/stawan15/teveus/compare/v0.39.5...HEAD
+[0.39.5]: https://github.com/stawan15/teveus/compare/v0.39.4...v0.39.5
 [0.39.4]: https://github.com/stawan15/teveus/compare/v0.39.3...v0.39.4
 [0.39.3]: https://github.com/stawan15/teveus/compare/v0.39.2...v0.39.3
 [0.39.2]: https://github.com/stawan15/teveus/compare/v0.39.1...v0.39.2

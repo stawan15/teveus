@@ -37,6 +37,10 @@ type choice struct {
 	color   lipgloss.Color // label colour, for pickers whose choices differ in kind
 	run     func(m *Model) tea.Cmd
 	more    bool // left out of the list until the user types something to search for
+
+	// toggle flips this row without leaving the list (space), which is how a
+	// server is switched on and off in place. Rows without it do nothing on space.
+	toggle func(m *Model) tea.Cmd
 }
 
 type popup struct {
@@ -57,6 +61,10 @@ type popup struct {
 	preview func(m *Model, c choice) // called as the selection moves
 	cancel  func(m *Model)           // called on esc
 	back    func(m *Model) tea.Cmd   // popReview: esc returns here
+
+	// mcp marks the /mcp picker: its server rows switch with space, in place,
+	// and it reloads the list after each switch instead of closing.
+	mcp bool
 
 	// popInput
 	hint   string
@@ -429,9 +437,13 @@ func (m *Model) popupView() string {
 		lines = append(lines, row)
 	}
 	if len(p.list) > rows {
+		hint := "   ↑↓ select · enter run · esc close"
+		if p.mcp {
+			hint = "   ↑↓ select · space on/off · esc close"
+		}
 		lines = append(lines, sBorder.Render(strings.Repeat("─", max(inner, 1))),
 			sFaint.Render(fmt.Sprintf(" %d/%d", p.sel+1, len(p.list)))+
-				sDim.Render("   ↑↓ select · enter run · esc close"))
+				sDim.Render(hint))
 	}
 	frame := cBorder
 	if p.mode == popPalette {

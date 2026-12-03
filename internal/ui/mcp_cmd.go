@@ -30,10 +30,34 @@ func (m *Model) showMCP() tea.Cmd {
 	if !ok {
 		return m.send("/mcp")
 	}
+	m.openMCPPicker(eng)
+	return nil
+}
+
+// openMCPPicker shows the list, and is called again after each switch so the
+// rows and the panel behind them are current. It keeps the search text and
+// puts the cursor back on the same server, which is what lets space flip
+// several servers in a row without reopening /mcp each time.
+func (m *Model) openMCPPicker(eng *agent.Engine) {
+	on, query := "", ""
+	if m.pop.mcp {
+		query = m.pop.query
+		if c, ok := m.pop.current(); ok {
+			on = c.value
+		}
+	}
 	st := eng.MCPStatus()
 	m.reportMCP(st)
-	m.openPicker("MCP servers", m.mcpChoices(eng, st), 0)
-	return nil
+	m.pop = popup{mode: popPicker, title: "MCP servers", query: query, all: m.mcpChoices(eng, st), mcp: true,
+		hint: "space switches a server on or off · esc closes"}
+	m.pop.filter()
+	for i, c := range m.pop.list {
+		if on != "" && c.value == on {
+			m.pop.sel = i
+			break
+		}
+	}
+	m.layout()
 }
 
 // reportMCP writes the server list into the transcript, replacing the last one
@@ -118,7 +142,11 @@ func (m *Model) mcpChoices(eng *agent.Engine, st []agent.MCPServerStatus) []choi
 		cs = append(cs, choice{
 			label: mcpSwitch(s) + " " + s.Name,
 			desc:  mcpRow(s),
+			value: "mcp:" + s.Name,
 			run:   func(m *Model) tea.Cmd { return m.toggleMCP(eng, s) },
+			toggle: func(m *Model) tea.Cmd {
+				return m.toggleMCP(eng, s)
+			},
 		})
 	}
 	for _, s := range st {
@@ -373,6 +401,13 @@ func (m *Model) handleMCPDone(msg mcpDoneMsg) tea.Cmd {
 		m.note(msg.server+" on, starting…", true)
 	default:
 		m.note(msg.server+" reconnecting…", true)
+	}
+	// The list stays open while it is re-drawn, so the switch the user just
+	// flipped shows its new state and the next space flips the next server.
+	if m.pop.mcp {
+		if eng, ok := m.client.(*agent.Engine); ok {
+			m.openMCPPicker(eng)
+		}
 	}
 	return nil
 }

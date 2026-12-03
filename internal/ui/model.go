@@ -968,6 +968,25 @@ func (m *Model) handlePopupKey(k tea.KeyMsg) (bool, tea.Cmd) {
 		}
 		m.layout()
 		return true, cmd
+	case " ":
+		// Space flips the row under the cursor when it has a switch (an MCP
+		// server) and leaves the list open, so servers can be turned on and
+		// off without re-running the command. In the MCP list the other rows
+		// have nothing to switch, so space does nothing rather than jumping
+		// the cursor back to the top by typing into the search field.
+		if c, ok := p.current(); ok && c.toggle != nil {
+			return true, c.toggle(m)
+		}
+		if p.mcp {
+			return true, nil
+		}
+		if own {
+			p.query += " "
+			p.sel = 0
+			p.filter()
+			m.previewSel()
+		}
+		return own, nil
 	case "backspace":
 		if own {
 			if p.query != "" {

@@ -1,11 +1,27 @@
 {
-  "latest": "0.39.5",
+  "latest": "0.39.6",
   "versions": [
     {
       "version": "Unreleased",
       "date": null,
-      "url": "https://github.com/stawan15/teveus/compare/v0.39.5...HEAD",
+      "url": "https://github.com/stawan15/teveus/compare/v0.39.6...HEAD",
       "sections": []
+    },
+    {
+      "version": "0.39.6",
+      "date": "2026-12-03",
+      "url": "https://github.com/stawan15/teveus/compare/v0.39.5...v0.39.6",
+      "sections": [
+        {
+          "title": "Changed",
+          "items": [
+            {
+              "text": "In the `/mcp` list, space switches the selected server on or off in place: the list stays open, its rows and the panel behind it redraw, and the cursor stays on the same server, so several can be flipped without reopening `/mcp`.",
+              "items": []
+            }
+          ]
+        }
+      ]
     },
     {
       "version": "0.39.5",

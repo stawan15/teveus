@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.39.6] - 2026-12-03
+
+### Changed
+
+- In the `/mcp` list, space switches the selected server on or off in place: the list stays open, its rows and the panel behind it redraw, and the cursor stays on the same server, so several can be flipped without reopening `/mcp`.
+
 ## [0.39.5] - 2026-12-01
 
 ### Fixed
@@ -683,7 +689,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - Six themes including high contrast, three guidance levels, reduce motion, and full keyboard use.
 - A three-step first-run setup.
 
-[Unreleased]: https://github.com/stawan15/teveus/compare/v0.39.5...HEAD
+[Unreleased]: https://github.com/stawan15/teveus/compare/v0.39.6...HEAD
+[0.39.6]: https://github.com/stawan15/teveus/compare/v0.39.5...v0.39.6
 [0.39.5]: https://github.com/stawan15/teveus/compare/v0.39.4...v0.39.5
 [0.39.4]: https://github.com/stawan15/teveus/compare/v0.39.3...v0.39.4
 [0.39.3]: https://github.com/stawan15/teveus/compare/v0.39.2...v0.39.3

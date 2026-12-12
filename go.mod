@@ -1,6 +1,6 @@
 module github.com/stawan15/teveus
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1
@@ -11,7 +11,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/muesli/termenv v0.16.0
 	golang.org/x/image v0.48.0
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.50.0
 )
 

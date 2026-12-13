@@ -1,0 +1,13 @@
+image: golang:1.27
+
+stages:
+  - test
+
+test:
+  stage: test
+  script:
+    - go vet ./...
+    - go test -race ./...
+    - test -z "$(gofmt -l .)" || { gofmt -l .; echo 'run gofmt -w .'; exit 1; }
+    - go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+    - go run golang.org/x/vuln/cmd/govulncheck@latest ./...

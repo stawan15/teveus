@@ -39,6 +39,5 @@ renovate:
     RENOVATE_REPOSITORIES: $CI_PROJECT_PATH
     RENOVATE_ONBOARDING: "false"
     LOG_LEVEL: info
-    RENOVATE_DRY_RUN: "lookup"
   script:
     - renovate

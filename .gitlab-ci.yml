@@ -4,6 +4,15 @@ stages:
   - test
   - release
 
+# GitHub Actions (.github/workflows/ci.yml) runs the active CI. GitLab shared-runner
+# minutes are exhausted (jobs fail with ci_quota_exceeded), so avoid creating red
+# automatic pipelines. Remove this workflow block when minutes or a self-hosted
+# runner are available, or run a pipeline manually from CI/CD > Run pipeline.
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - when: never
+
 test:
   stage: test
   script:

@@ -71,5 +71,17 @@ func TestModelCacheShowsCachedModelsWhileRefreshing(t *testing.T) {
 		t.Fatalf("cached Ready has no models: %+v", r2.Models)
 	}
 	close(block)
-	e2.Close()
+	deadline := time.After(3 * time.Second)
+	for {
+		select {
+		case ev := <-e2.Events():
+			if _, ok := ev.(backend.Ready); ok {
+				e2.Close()
+				return
+			}
+		case <-deadline:
+			e2.Close()
+			t.Fatal("timed out waiting for refreshed models")
+		}
+	}
 }

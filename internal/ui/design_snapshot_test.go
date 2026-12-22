@@ -114,9 +114,9 @@ func designFixtures() map[string]func(r *renderer, width int) string {
 // trimSnapshotText removes trailing padding spaces from each rendered line so
 // golden files stay clean in git and do not depend on right-padding details.
 func trimSnapshotText(s string) string {
-	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	lines := strings.Split(strings.ReplaceAll(strings.TrimRight(s, "\n"), "\r\n", "\n"), "\n")
 	for i := range lines {
-		lines[i] = strings.TrimRight(lines[i], " \t")
+		lines[i] = strings.TrimRight(lines[i], " \t\r")
 	}
 	return strings.Join(lines, "\n")
 }

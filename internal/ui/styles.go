@@ -95,14 +95,14 @@ const (
 var (
 	theme Theme
 
-	cAccent, cAccent2, cText, cDim, cFaint, cBorder, cSurface, cSurfaceHi, cSel lipgloss.Color
-	cGreen, cRed, cYellow, cBlue, cOnAccent                                     lipgloss.Color
-	cDiffAdd, cDiffAddHi, cDiffDel, cDiffDelHi                                  lipgloss.Color
+	cAccent, cAccent2, cText, cDim, cFaint, cBorder, cSurface, cSurfaceHi lipgloss.Color
+	cGreen, cRed, cYellow, cBlue, cOnAccent                               lipgloss.Color
+	cDiffAdd, cDiffAddHi, cDiffDel, cDiffDelHi                            lipgloss.Color
 
-	sText, sDim, sFaint, sBorder, sAccent, sAccent2, sBold lipgloss.Style
-	sGreen, sRed, sYellow, sTool                           lipgloss.Style
-	sUser, sDiffAdd, sDiffAddHi, sDiffDel, sDiffDelHi      lipgloss.Style
-	sKey                                                   lipgloss.Style
+	sText, sDim, sFaint, sAccent, sAccent2, sBold     lipgloss.Style
+	sGreen, sRed, sYellow, sTool                      lipgloss.Style
+	sUser, sDiffAdd, sDiffAddHi, sDiffDel, sDiffDelHi lipgloss.Style
+	sKey                                              lipgloss.Style
 
 	// Semantic tokens: primary content uses brightest contrast; dim/faint
 	// tokens are reserved strictly for labels and metadata.
@@ -122,10 +122,9 @@ func applyTheme(t Theme) {
 	cGreen, cRed, cYellow, cBlue, cOnAccent = c(t.Green), c(t.Red), c(t.Yellow), c(t.Blue), c(t.OnAccent)
 	cDiffAdd, cDiffAddHi = c(t.DiffAdd), c(t.DiffAddHi)
 	cDiffDel, cDiffDelHi = c(t.DiffDel), c(t.DiffDelHi)
-	cSel = cAccent // command-deck selected row uses inverse accent band with dark ink
 
 	fg := func(col lipgloss.Color) lipgloss.Style { return lipgloss.NewStyle().Foreground(col) }
-	sText, sDim, sFaint, sBorder = fg(cText), fg(cDim), fg(cFaint), fg(cBorder)
+	sText, sDim, sFaint = fg(cText), fg(cDim), fg(cFaint)
 	sAccent, sAccent2 = fg(cAccent), fg(cAccent2)
 	sBold = fg(cText).Bold(true)
 	sGreen, sRed, sYellow = fg(cGreen), fg(cRed), fg(cYellow)
@@ -226,12 +225,6 @@ func modeHelp(mode string) string {
 		return "everything runs without asking"
 	}
 	return "asks before edits and commands"
-}
-
-// bracketTag renders a bracketed status/label token that stays legible with
-// NO_COLOR because the brackets carry structure without relying on background fills.
-func bracketTag(text string, fg lipgloss.Color) string {
-	return lipgloss.NewStyle().Foreground(fg).Bold(true).Render("[" + text + "]")
 }
 
 // pill renders a solid inverse signal tag (used for key emphasis on command decks).

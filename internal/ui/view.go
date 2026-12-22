@@ -231,7 +231,6 @@ type prefixCache struct {
 	nStarts int
 	rest    string
 	width   int
-	level   string
 	expand  bool
 	theme   string
 }

@@ -26,5 +26,5 @@
   │ ──────────────────────────────────────────────────────────────────────────────── │
   │ 1/18 · ↑↓ select · enter run · esc close                                         │
   └──────────────────────────────────────────────────────────────────────────────────┘
-  ┃ ❯ type a request, @ file, / command, !
+  ┃ ❯ type a request, @ file, / command, ! shell
   ❯ choose                                           ↑↓ select · enter run · esc close

@@ -11,6 +11,6 @@
    ──────────────────────────────────
      ❯ @ file · / cmd · ! shell
 
- ┃ ❯ t
 
+ ┃ ❯ type a request, @ file, /
  offline · /login

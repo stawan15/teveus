@@ -207,9 +207,9 @@ Simplify the permission modes to exactly two user-facing choices:
 ### Phase 5 — Verification & docs
 - [x] Refresh design-v3 goldens, screenshots and `docs/demo.gif`.
 - [x] `go vet ./...`, `go test ./...`, `go test -race ./...`, gofmt,
-      widths 40–200 with Thai/emoji/SARA; NO_COLOR; benchmarks within +15%
-      (`staticcheck` and `govulncheck` not installed locally).
-- [ ] Update `docs/design.md`/v2 notes, README if theme list changes,
+      staticcheck, govulncheck; widths 40–200 with Thai/emoji/SARA; NO_COLOR;
+      benchmarks within +15%.
+- [x] Update `docs/design.md`/v2 notes, README if theme list changes,
       CHANGELOG Unreleased `Changed` entry; manual before/after screenshot
       comparison against OpenCode reference.
 

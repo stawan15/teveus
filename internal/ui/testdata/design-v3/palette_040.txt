@@ -11,6 +11,6 @@
  │ pact                               │
  │   Resume a conversation…      /res │
  │ ume                                │
- ┃ ❯ t
-
+ │   Undo last turn              /und │
+ ┃ ❯ type a request, @ file, /
  ❯ choose

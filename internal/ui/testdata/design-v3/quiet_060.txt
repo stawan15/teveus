@@ -18,5 +18,5 @@
   Status   ok
   ── 2 ───────────────────────────────────────
   Service  billing
-  ┃ ❯ type a
+  ┃ ❯ type a request, @ file, / command, ! shell
   ▚ ready · auto     ctrl+k palette · ctrl+b rail · ? help

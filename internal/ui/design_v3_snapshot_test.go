@@ -48,7 +48,7 @@ func buildV3Model(t *testing.T, w, h int) *Model {
 func buildV3WideFixture(t *testing.T) *Model {
 	t.Helper()
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
-	m := New(Config{Cwd: "/proj/teveus", Model: "deepseek-v4.1-flash", Version: "0.42.0", Dark: true, Settings: Settings{Effort: "high", ShowSide: true}})
+	m := New(Config{Cwd: "/proj/teveus", Model: "opencode/deepseek-v4.1-flash", Version: "0.42.0", Dark: true, Settings: Settings{Effort: "high", ShowSide: true}})
 	m.engine, m.branch, m.sessionID = "api", "main", "s3abcd"
 	m.context, m.contextMax = 84000, 200000
 	m.tokIn, m.tokOut, m.tokCache = 1200, 180, 760
@@ -154,7 +154,7 @@ func TestDesignV3Snapshots(t *testing.T) {
 		if !strings.Contains(plain, "deepseek-v4.1-flash") {
 			t.Errorf("160x45 fixture clipped model name:\n%s", plain)
 		}
-		if strings.Count(plain, "deepseek-v4.1-flash") < 2 {
+		if strings.Count(plain, "deepseek-v4.1-flash") < 2 || !strings.Contains(plain, "opencode/") {
 			t.Errorf("expected unclipped model name in both header and 26-col rail:\n%s", plain)
 		}
 		if !strings.Contains(plain, "Root cause") || strings.Contains(plain, "ROOT CAUSE") {
@@ -201,6 +201,19 @@ func TestDesignV3Snapshots(t *testing.T) {
 
 // TestCopyStripsQuietSignalChrome verifies selecting across user turns,
 // tools, markdown, tables, and turn receipts produces clean pasteable text.
+func TestComposerPlaceholderVisibleUnderTrueColor(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	for _, w := range []int{40, 60, 120} {
+		m := buildV3Model(t, w, 30)
+		if m.input.Width() < 20 {
+			t.Fatalf("width %d: textarea width = %d, want readable input", w, m.input.Width())
+		}
+		if plain := ansi.Strip(m.View()); !strings.Contains(plain, "type a request") {
+			t.Fatalf("width %d: composer placeholder clipped:\n%s", w, plain)
+		}
+	}
+}
+
 func TestCopyStripsQuietSignalChrome(t *testing.T) {
 	m := buildV3Model(t, 100, 32)
 	m.sel.has, m.sel.anchor, m.sel.head = true, point{0, 0}, point{len(m.lines) - 1, 200}

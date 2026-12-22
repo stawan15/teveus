@@ -43,12 +43,6 @@ func (m *Model) contentGeom() (leftPad, contentW int) {
 	return leftPad, contentW
 }
 
-// paneMargin is the left edge of the centered reading column inside the main pane.
-func (m *Model) paneMargin() int {
-	lp, _ := m.contentGeom()
-	return lp
-}
-
 // paneW is the width of the main canvas (full width when the Left Rail is
 // hidden or on narrow terminals).
 func (m *Model) paneW() int {
@@ -672,8 +666,15 @@ func (m *Model) sidebar(height int) string {
 		return id[:min(6, len(id))]
 	}()))
 	if m.model != "" {
-		// Model sits on its own row so long names (e.g. deepseek-v4.1-flash) stay unclipped.
-		s = append(s, sContent.Render(truncate(shortModel(m.model), w)))
+		// Model sits on its own row. Split provider/name when needed so long
+		// provider-qualified ids stay readable instead of clipping.
+		model := shortModel(m.model)
+		if provider, name, ok := strings.Cut(model, "/"); ok && name != "" && lipgloss.Width(provider+"/") <= w && lipgloss.Width(name) <= w {
+			s = append(s, sLabel.Render(provider+"/"))
+			s = append(s, sContent.Render(name))
+		} else {
+			s = append(s, wrapLines(model, w, sContent)...)
+		}
 	}
 	s = append(s, kv("mode", lipgloss.NewStyle().Foreground(modeColor(m.mode)).Bold(true).Render(modeLabel(m.mode))))
 	if m.settings.Effort != "" {

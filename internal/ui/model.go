@@ -260,7 +260,7 @@ func New(cfg Config) *Model {
 
 func styleInput(ta *textarea.Model) {
 	surf := lipgloss.NewStyle().Background(cSurface)
-	ta.Prompt = sAccent.Background(cSurface).Bold(true).Render(glyphPrompt + " ")
+	ta.Prompt = glyphPrompt + " "
 	ta.FocusedStyle.CursorLine = surf
 	ta.FocusedStyle.Placeholder = sLabel.Background(cSurface)
 	ta.FocusedStyle.Text = sContent.Background(cSurface)

@@ -26,5 +26,5 @@
 
 
 
-  ┃ ❯ type a request, @ file, / command, !
+  ┃ ❯ type a request, @ file, / command, ! shell
   offline · /login                                     /login connect · ctrl+k palette

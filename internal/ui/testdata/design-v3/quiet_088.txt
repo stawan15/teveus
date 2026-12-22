@@ -26,5 +26,5 @@
 
 
 
-  ┃ ❯ type a request, @ file, / command, !
+  ┃ ❯ type a request, @ file, / command, ! shell
   ▚ ready · auto · 1.2k in · 180 out             ctrl+k palette · ctrl+b rail · ? help

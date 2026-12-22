@@ -98,10 +98,10 @@ var (
 	cGreen, cRed, cYellow, cBlue, cOnAccent                                     lipgloss.Color
 	cDiffAdd, cDiffAddHi, cDiffDel, cDiffDelHi                                  lipgloss.Color
 
-	sText, sDim, sFaint, sBorder, sAccent, sAccent2, sBold lipgloss.Style
-	sGreen, sRed, sYellow, sTool                           lipgloss.Style
-	sUser, sDiffAdd, sDiffAddHi, sDiffDel, sDiffDelHi      lipgloss.Style
-	sKey                                                   lipgloss.Style
+	sText, sDim, sFaint, sAccent, sAccent2, sBold     lipgloss.Style
+	sGreen, sRed, sYellow, sTool                      lipgloss.Style
+	sUser, sDiffAdd, sDiffAddHi, sDiffDel, sDiffDelHi lipgloss.Style
+	sKey                                              lipgloss.Style
 
 	// Semantic tokens: primary content uses brightest contrast; labels and
 	// metadata remain legible without competing with the reply.
@@ -109,7 +109,7 @@ var (
 	sTableHeader, sTableCell, sTableNum              lipgloss.Style
 	sTableRuleStrong                                 lipgloss.Style
 	sResultBody, sErrorBody, sCodeBlock, sCodeInline lipgloss.Style
-	sSelRow, sOpOK, sOpErr, sOpRun                   lipgloss.Style
+	sOpOK, sOpErr, sOpRun                            lipgloss.Style
 )
 
 func applyTheme(t Theme) {
@@ -124,7 +124,7 @@ func applyTheme(t Theme) {
 	cSel = cSurfaceHi // soft elevated band instead of harsh inverse accent block
 
 	fg := func(col lipgloss.Color) lipgloss.Style { return lipgloss.NewStyle().Foreground(col) }
-	sText, sDim, sFaint, sBorder = fg(cText), fg(cDim), fg(cFaint), fg(cBorder)
+	sText, sDim, sFaint = fg(cText), fg(cDim), fg(cFaint)
 	sAccent, sAccent2 = fg(cAccent), fg(cAccent2)
 	sBold = fg(cText).Bold(true)
 	sGreen, sRed, sYellow = fg(cGreen), fg(cRed), fg(cYellow)
@@ -145,7 +145,6 @@ func applyTheme(t Theme) {
 	sCodeBlock = lipgloss.NewStyle().Background(cSurface).Foreground(cText)
 	sCodeInline = lipgloss.NewStyle().Background(cSurfaceHi).Foreground(cText)
 
-	sSelRow = lipgloss.NewStyle().Background(cSel).Foreground(cText)
 	sOpOK = fg(cGreen)
 	sOpErr = fg(cRed).Bold(true)
 	sOpRun = fg(cAccent)

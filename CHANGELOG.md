@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-22
+
 ### Changed
 
 - Introduced the **Signal Ledger** v2 visual identity (`docs/design-v2.md`): new default `signal` (Ink & Signal) theme with warm paper text, copper primary signal, ice secondary signal, and copper/red diff bands (all 8 themes remain selectable, including `teal`); two-line masthead showing `[S#·T##]`, bracketed mode tags, branch, segmented context gauge (`▰▰▱`), and live tokens; numbered Left Index Rail (`[01] SESSION` … `[06] ACTIVITY`, collapsible below 110 columns); numbered ledger transcript (`▌ 01 YOU`, `◆ 01 AI` with `│` spine, `▸ OP 02 … [OK]/[ERR]/[RUN]`, `[TABLE 01] DATA` copper-banded datasheets, and ledger turn receipts) with clean chrome-free copy; command-deck sharp frames with indexed `[01]` rows, inverse copper selection, `❯` composer prompt, numbered queue (`↳ 01`), `[APPROVAL]` deck, segmented `│` status strip, and boot-sheet welcome screen.
@@ -720,7 +722,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - Six themes including high contrast, three guidance levels, reduce motion, and full keyboard use.
 - A three-step first-run setup.
 
-[Unreleased]: https://github.com/stawan15/teveus/compare/v0.39.6...HEAD
+[Unreleased]: https://github.com/stawan15/teveus/compare/v0.40.0...HEAD
+[0.41.0]: https://github.com/stawan15/teveus/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/stawan15/teveus/compare/v0.39.6...v0.40.0
 [0.39.6]: https://github.com/stawan15/teveus/compare/v0.39.5...v0.39.6
 [0.39.5]: https://github.com/stawan15/teveus/compare/v0.39.4...v0.39.5

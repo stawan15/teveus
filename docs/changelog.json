@@ -1,11 +1,27 @@
 {
-  "latest": "0.42.0",
+  "latest": "0.42.1",
   "versions": [
     {
       "version": "Unreleased",
       "date": null,
-      "url": "https://github.com/stawan15/teveus/compare/v0.41.0...HEAD",
+      "url": "https://github.com/stawan15/teveus/compare/v0.42.0...HEAD",
       "sections": []
+    },
+    {
+      "version": "0.42.1",
+      "date": "2026-12-23",
+      "url": "https://github.com/stawan15/teveus/compare/v0.42.0...v0.42.1",
+      "sections": [
+        {
+          "title": "Fixed",
+          "items": [
+            {
+              "text": "Tool paths in headers and the touched-files rail now use forward slashes on Windows, matching the cross-platform display used by snapshots and copy.",
+              "items": []
+            }
+          ]
+        }
+      ]
     },
     {
       "version": "0.42.0",

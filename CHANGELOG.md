@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.42.1] - 2026-12-23
+
+### Fixed
+
+- Tool paths in headers and the touched-files rail now use forward slashes on Windows, matching the cross-platform display used by snapshots and copy.
+
 ## [0.42.0] - 2026-12-23
 
 ### Changed
@@ -728,7 +734,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - Six themes including high contrast, three guidance levels, reduce motion, and full keyboard use.
 - A three-step first-run setup.
 
-[Unreleased]: https://github.com/stawan15/teveus/compare/v0.41.0...HEAD
+[Unreleased]: https://github.com/stawan15/teveus/compare/v0.42.0...HEAD
+[0.42.1]: https://github.com/stawan15/teveus/compare/v0.42.0...v0.42.1
 [0.42.0]: https://github.com/stawan15/teveus/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/stawan15/teveus/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/stawan15/teveus/compare/v0.39.6...v0.40.0

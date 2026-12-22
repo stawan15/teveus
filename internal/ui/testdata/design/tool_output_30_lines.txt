@@ -1,0 +1,14 @@
+● Bash  go test ./...  ✓ 2.1s
+  │ ok   pkg/service01    0.03s
+  │ ok   pkg/service02    0.06s
+  │ ok   pkg/service03    0.09s
+  │ ok   pkg/service04    0.12s
+  │ ok   pkg/service05    0.15s
+  │ ok   pkg/service06    0.18s
+  │ ok   pkg/service07    0.21s
+  │ ok   pkg/service08    0.24s
+  │ ok   pkg/service09    0.27s
+  │ ok   pkg/service10    0.30s
+  │ ok   pkg/service11    0.33s
+  │ ok   pkg/service12    0.36s
+  │ … +18 more lines · click / ctrl+o to expand

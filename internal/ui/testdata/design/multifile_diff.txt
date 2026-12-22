@@ -1,0 +1,14 @@
+a.go
+@@ -10,4 +10,5 @@ func add(a, b int) int {
+ 10 │       if a < 0 {
+ 11 │ -         return 0
+ 11 │ +         return -a
+ 12 │ +         // handle negative
+ 13 │       }
+ 14 │       return a + b
+
+b.go
+@@ -1,3 +1,3 @@
+  1 │   package ui
+  2 │ - const maxRows = 8
+  2 │ + const maxRows = 12

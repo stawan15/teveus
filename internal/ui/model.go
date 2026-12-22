@@ -1666,10 +1666,13 @@ func (m *Model) handleEvent(ev claude.Event) {
 		deltaCost := max(e.CostUSD-m.prevCost, 0)
 		m.lastTurnIn, m.lastTurnOut, m.lastTurnCache, m.lastTurnCost = in, out, cacheRead, deltaCost
 
-		// Quiet per-turn receipt: duration, token usage, cache hit %, cost and tools.
+		// Clear per-turn receipt: duration, tools, token usage, cache hit %, cost.
 		parts := []string{"Worked for " + fmtDur(time.Duration(e.DurationMS)*time.Millisecond)}
+		if m.turnTools > 0 {
+			parts = append(parts, plural(m.turnTools, "%d tool"))
+		}
 		if in+out > 0 {
-			parts = append(parts, fmtTokens(in)+" in · "+fmtTokens(out)+" out")
+			parts = append(parts, fmtTokens(in)+" in / "+fmtTokens(out)+" out")
 			if cacheRead > 0 && in > 0 {
 				if pct := min(cacheRead*100/in, 100); pct > 0 {
 					parts = append(parts, fmt.Sprintf("%d%% cached", pct))
@@ -1678,9 +1681,6 @@ func (m *Model) handleEvent(ev claude.Event) {
 		}
 		if deltaCost > 0 || (m.engine != "api" && in+out == 0) {
 			parts = append(parts, fmt.Sprintf("$%.3f", deltaCost))
-		}
-		if m.turnTools > 0 {
-			parts = append(parts, plural(m.turnTools, "%d tool"))
 		}
 		m.add(&block{kind: kindTurnEnd, text: strings.Join(parts, " · ")})
 		m.turnIn, m.turnOut, m.turnCache, m.turnTools = 0, 0, 0, 0

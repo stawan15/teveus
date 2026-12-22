@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+### Changed
+
+- Refreshed the terminal UI typography and hierarchy: tables now show a banded header with a bold rule, right-aligned numbers, row separators for multiline or long tables, stacked key-value layouts on narrow terminals or wide column counts, folding past 12 rows (expand on click or `ctrl+o`), and clean pipe-table copy. Tool and `!command` results share a consistent `│` left rule with full-contrast output, status glyphs, durations, and error styling; markdown adds left-ruled code blocks and blockquotes, underlined H1/links, clearer turn receipts, and line-numbered unified diffs. Light-theme contrast and semantic colour tokens are verified across all seven themes (`docs/design.md`).
+
 ## [0.39.6] - 2026-12-03
 
 ### Changed

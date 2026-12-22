@@ -79,11 +79,29 @@ func (m *Model) handleShell(r shellResultMsg) {
 		out = out[:10000] + "\n… (truncated) …\n" + out[len(out)-10000:]
 	}
 	status := "✓"
+	state := toolDone
+	res := out
 	if r.err != nil {
 		status = "✗ " + r.err.Error()
+		state = toolFailed
+		if res != "" {
+			res = r.err.Error() + "\n" + res
+		} else {
+			res = r.err.Error()
+		}
 	}
+	now := time.Now()
 	text := fmt.Sprintf("`$ %s` %s · %s\n\n```\n%s\n```", r.cmd, status, fmtDur(r.dur), out)
-	m.add(&block{kind: kindCmdOut, text: text})
+	m.add(&block{
+		kind:     kindCmdOut,
+		text:     text,
+		name:     "Shell",
+		input:    map[string]any{"command": r.cmd},
+		result:   res,
+		state:    state,
+		started:  now.Add(-r.dur),
+		finished: now,
+	})
 	if eng, ok := m.client.(*agent.Engine); ok {
 		eng.AddContext(fmt.Sprintf("I ran `%s` in my terminal (%s):\n```\n%s\n```", r.cmd, status, out))
 		m.note("output added to the conversation", true)
@@ -179,7 +197,11 @@ func (m *Model) reviewRewind(eng *agent.Engine, p agent.RewindPoint, points []ag
 		m.note(err.Error(), false)
 		return nil
 	}
-	inner := max(m.paneW()-6, 20)
+	mg := m.paneMargin()
+	if m.paneW() < 24 {
+		mg = 0
+	}
+	inner := max(m.paneW()-mg*2-6, 20)
 	maxDiffLines := max(3, min(10, m.h-16))
 	cs := make([]choice, 0, len(prev.Files)+1)
 	byPath := map[string]agent.RewindFile{}

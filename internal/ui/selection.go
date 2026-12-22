@@ -233,15 +233,16 @@ func (m *Model) autoScroll() {
 func (m *Model) toggleToolAt(line int) {
 	for i := len(m.blockStart) - 1; i >= 0; i-- {
 		if m.blockStart[i] <= line {
-			if b := m.blocks[i]; b.kind == kindTool {
+			b := m.blocks[i]
+			if b.kind == kindTool || (b.hasFold && (b.kind == kindAssistant || b.kind == kindCmdOut)) {
 				// Folded read-tool chains share the same blockStart: clicking the
 				// summary row expands every block in that chain together.
 				start := m.blockStart[i]
 				j := i
-				for j > 0 && m.blockStart[j-1] == start {
+				for b.kind == kindTool && j > 0 && m.blockStart[j-1] == start {
 					j--
 				}
-				if j < i {
+				if b.kind == kindTool && j < i {
 					for k := j; k <= i; k++ {
 						m.blocks[k].open = true
 						m.blocks[k].closed = false
@@ -308,7 +309,19 @@ func (m *Model) clearSelection() {
 // have fit on it.
 func (m *Model) softWrapped(i int) bool {
 	cur := m.plainLine(i)
+	if _, ok := isBoxTableBorder(cur); ok {
+		return false
+	}
+	if _, ok := splitBoxTableRow(cur); ok {
+		return false
+	}
 	nextRaw := m.plainLine(i + 1)
+	if _, ok := isBoxTableBorder(nextRaw); ok {
+		return false
+	}
+	if _, ok := splitBoxTableRow(nextRaw); ok {
+		return false
+	}
 	next := strings.TrimSpace(ansi.Cut(nextRaw, m.gutterCol(i+1), ansi.StringWidth(nextRaw)))
 	if next == "" || strings.HasPrefix(next, "•") || strings.HasPrefix(next, "│") {
 		return false
@@ -404,7 +417,158 @@ func (m *Model) selectedText() string {
 			lines[i] = spacesToTabs(lines[i])
 		}
 	}
+	lines = cleanCopiedTable(lines)
 	return strings.Trim(strings.Join(lines, "\n"), "\n")
+}
+
+func isBoxTableBorder(s string) (kind byte, ok bool) {
+	t := strings.TrimSpace(s)
+	if len(t) < 2 {
+		return 0, false
+	}
+	rs := []rune(t)
+	first, last := rs[0], rs[len(rs)-1]
+	switch {
+	case first == '╭' && last == '╮':
+		kind = 't' // top
+	case first == '┣' && last == '┫':
+		kind = 'h' // header divider
+	case first == '├' && last == '┤':
+		kind = 'r' // row divider
+	case first == '╰' && last == '╯':
+		kind = 'b' // bottom
+	default:
+		return 0, false
+	}
+	for _, r := range rs {
+		if !strings.ContainsRune("─━┬┼╋┴╭╮┣┫├┤╰╯", r) {
+			return 0, false
+		}
+	}
+	return kind, true
+}
+
+func splitBoxTableRow(s string) ([]string, bool) {
+	t := strings.TrimSpace(s)
+	if !strings.HasPrefix(t, "│") || !strings.HasSuffix(t, "│") || strings.Count(t, "│") < 2 {
+		return nil, false
+	}
+	t = strings.TrimPrefix(t, "│")
+	t = strings.TrimSuffix(t, "│")
+	parts := strings.Split(t, "│")
+	for i := range parts {
+		parts[i] = strings.TrimSpace(parts[i])
+	}
+	return parts, true
+}
+
+// cleanCopiedTable converts contiguous rendered box tables back into clean
+// Markdown pipe tables without box-drawing characters, joining wrapped cell
+// lines separated by row dividers.
+func cleanCopiedTable(lines []string) []string {
+	out := make([]string, 0, len(lines))
+	for i := 0; i < len(lines); {
+		_, isBorder := isBoxTableBorder(lines[i])
+		_, isRow := splitBoxTableRow(lines[i])
+		if !isBorder && !isRow {
+			out = append(out, lines[i])
+			i++
+			continue
+		}
+		j := i
+		for j < len(lines) {
+			_, b := isBoxTableBorder(lines[j])
+			_, r := splitBoxTableRow(lines[j])
+			if !b && !r {
+				break
+			}
+			j++
+		}
+		run := lines[i:j]
+		if len(run) < 2 {
+			out = append(out, run...)
+			i = j
+			continue
+		}
+		hasRowDiv := false
+		hasHeaderDiv := false
+		for _, l := range run {
+			k, ok := isBoxTableBorder(l)
+			if !ok {
+				continue
+			}
+			if k == 'r' {
+				hasRowDiv = true
+			}
+			if k == 'h' {
+				hasHeaderDiv = true
+			}
+		}
+		formatRow := func(cells []string) string {
+			return "| " + strings.Join(cells, " | ") + " |"
+		}
+		var cur []string
+		flush := func() {
+			if len(cur) > 0 {
+				out = append(out, formatRow(cur))
+				cur = nil
+			}
+		}
+		appendCells := func(cells []string) {
+			if len(cur) == 0 {
+				cur = make([]string, len(cells))
+				copy(cur, cells)
+				return
+			}
+			for c := range cells {
+				if c >= len(cur) {
+					cur = append(cur, cells[c])
+					continue
+				}
+				if cells[c] == "" {
+					continue
+				}
+				if cur[c] == "" {
+					cur[c] = cells[c]
+				} else {
+					cur[c] += " " + cells[c]
+				}
+			}
+		}
+		inHeader := hasHeaderDiv
+		for _, l := range run {
+			if k, ok := isBoxTableBorder(l); ok {
+				switch k {
+				case 'h':
+					cols := len(cur)
+					flush()
+					if cols > 0 {
+						sep := make([]string, cols)
+						for c := range sep {
+							sep[c] = "---"
+						}
+						out = append(out, formatRow(sep))
+					}
+					inHeader = false
+				case 'r', 'b':
+					flush()
+				}
+				continue
+			}
+			cells, ok := splitBoxTableRow(l)
+			if !ok {
+				continue
+			}
+			if inHeader || hasRowDiv {
+				appendCells(cells)
+			} else {
+				out = append(out, formatRow(cells))
+			}
+		}
+		flush()
+		i = j
+	}
+	return out
 }
 
 func (m *Model) copySelection() {

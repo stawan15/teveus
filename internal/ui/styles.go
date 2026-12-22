@@ -58,10 +58,10 @@ var themes = []Theme{
 		Border: "#525252", Surface: "#1E1E1E", SurfaceHi: "#303030",
 		Green: "#5CFF8A", Red: "#FF6B6B", Yellow: "#FFE45C", Blue: "#6BB8FF",
 		DiffAdd: "#0F3D1E", DiffAddHi: "#1B6B34", DiffDel: "#471010", DiffDelHi: "#7A1B1B", OnAccent: "#000000"},
-	{Name: "light", Dark: false, Accent: "#C15F3C", Accent2: "#6D4AFF", Text: "#1F1C19", Dim: "#6F665E", Faint: "#ACA39A",
-		Border: "#D9D1C7", Surface: "#F3EEE7", SurfaceHi: "#E6DFD6",
-		Green: "#227A4B", Red: "#C0392B", Yellow: "#9E6300", Blue: "#235FA4",
-		DiffAdd: "#DFF3E5", DiffAddHi: "#B9E5C7", DiffDel: "#FBE2DE", DiffDelHi: "#F4BDB5", OnAccent: "#FFFFFF"},
+	{Name: "light", Dark: false, Accent: "#A34728", Accent2: "#6D4AFF", Text: "#1F1C19", Dim: "#5B534B", Faint: "#766D64",
+		Border: "#CFC6BA", Surface: "#F3EEE7", SurfaceHi: "#E6DFD6",
+		Green: "#1D6E42", Red: "#A92F22", Yellow: "#8F5900", Blue: "#1E5494",
+		DiffAdd: "#DFF3E5", DiffAddHi: "#B5E4C5", DiffDel: "#FBE2DE", DiffDelHi: "#F2B8B0", OnAccent: "#FFFFFF"},
 }
 
 func themeByName(name string) (Theme, bool) {
@@ -84,6 +84,12 @@ var (
 	sGreen, sRed, sYellow, sTool                           lipgloss.Style
 	sUser, sDiffAdd, sDiffAddHi, sDiffDel, sDiffDelHi      lipgloss.Style
 	sKey                                                   lipgloss.Style
+
+	// Semantic tokens: primary content uses brightest contrast; dim/faint
+	// tokens are reserved strictly for labels and metadata.
+	sContent, sLabel, sMeta, sRule, sRuleStrong      lipgloss.Style
+	sTableHeader, sTableCell, sTableNum              lipgloss.Style
+	sResultBody, sErrorBody, sCodeBlock, sCodeInline lipgloss.Style
 
 	// shimmerShades holds the three pre-baked ANSI templates for the status-bar
 	// sweep. Rebuilt inside applyTheme so switching themes updates the sweep
@@ -108,14 +114,28 @@ func applyTheme(t Theme) {
 	sBold = fg(cText).Bold(true)
 	sGreen, sRed, sYellow = fg(cGreen), fg(cRed), fg(cYellow)
 	sTool = fg(cBlue).Bold(true)
+
+	sContent = fg(cText)
+	sLabel = fg(cDim)
+	sMeta = fg(cFaint)
+	sRule = fg(cBorder)
+	sRuleStrong = fg(mix(cBorder, cText, 0.30))
+	sTableHeader = lipgloss.NewStyle().Background(cSurfaceHi).Foreground(cText).Bold(true)
+	sTableCell = fg(cText)
+	sTableNum = fg(cText)
+	sResultBody = fg(cText)
+	sErrorBody = fg(cRed)
+	sCodeBlock = lipgloss.NewStyle().Background(cSurface).Foreground(cText)
+	sCodeInline = lipgloss.NewStyle().Background(cSurfaceHi).Foreground(cAccent)
+
 	sUser = lipgloss.NewStyle().
 		Background(cSurface).
 		Padding(0, 1).
 		Foreground(cText)
 	sDiffAdd = lipgloss.NewStyle().Background(cDiffAdd).Foreground(cGreen)
-	sDiffAddHi = lipgloss.NewStyle().Background(cDiffAddHi).Foreground(cGreen).Bold(true)
+	sDiffAddHi = lipgloss.NewStyle().Background(cDiffAddHi).Foreground(cText).Bold(true)
 	sDiffDel = lipgloss.NewStyle().Background(cDiffDel).Foreground(cRed)
-	sDiffDelHi = lipgloss.NewStyle().Background(cDiffDelHi).Foreground(cRed).Bold(true)
+	sDiffDelHi = lipgloss.NewStyle().Background(cDiffDelHi).Foreground(cText).Bold(true)
 	sKey = lipgloss.NewStyle().Background(cSurfaceHi).Foreground(cText).Bold(true).Padding(0, 1)
 
 	peak := lipgloss.Color("#FFFFFF")

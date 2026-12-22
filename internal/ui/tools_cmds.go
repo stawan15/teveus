@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -21,7 +20,7 @@ import (
 var aliases = map[string]string{
 	"q": "exit", "quit": "exit",
 	"new": "clear", "reset": "clear",
-	"r": "resume", "continue": "resume", "sessions": "resume",
+	"r": "resume", "continue": "resume",
 	"?": "help", "h": "help",
 	"prefs": "settings", "config": "settings", "preferences": "settings",
 	"m":  "model",
@@ -45,8 +44,8 @@ type shellResultMsg struct {
 	dur      time.Duration
 }
 
-// runShell runs "!command" in the project directory. On the API engine the
-// output also goes into the conversation so the model can use it.
+// runShell runs "!command" in the project directory. The output also goes into
+// the conversation so the model can use it.
 func (m *Model) runShell(command string) tea.Cmd {
 	command = strings.TrimSpace(command)
 	if command == "" {
@@ -109,11 +108,11 @@ func (m *Model) handleShell(r shellResultMsg) {
 	m.refresh()
 }
 
-// undo reverts the last turn's file edits on the API engine.
+// undo reverts the last turn's file edits.
 func (m *Model) undo() tea.Cmd {
 	eng, ok := m.client.(*agent.Engine)
 	if !ok {
-		m.note("/undo works on the Direct API engine; with Claude Code use git to revert", false)
+		m.note("not connected: /login first", false)
 		return nil
 	}
 	restored, err := eng.Undo()
@@ -153,7 +152,7 @@ func (m *Model) undo() tea.Cmd {
 func (m *Model) rewind() tea.Cmd {
 	eng, ok := m.client.(*agent.Engine)
 	if !ok {
-		m.note("/rewind works on the Direct API engine; with Claude Code use git to revert", false)
+		m.note("not connected: /login first", false)
 		return nil
 	}
 	points := eng.RewindPoints()
@@ -370,44 +369,3 @@ func (m *Model) gitDiff() tea.Cmd {
 }
 
 type diffMsg string
-
-func (m *Model) exportTranscript() tea.Cmd {
-	var sb strings.Builder
-	fmt.Fprintf(&sb, "# teveus conversation\n\n%s · %s · %s\n\n", time.Now().Format("2006-01-02 15:04"), shortModel(m.model), m.cwd)
-	for _, b := range m.blocks {
-		switch b.kind {
-		case kindUser:
-			fmt.Fprintf(&sb, "## You\n\n%s\n\n", agent.Redact(b.text))
-		case kindAssistant:
-			fmt.Fprintf(&sb, "%s\n\n", agent.Redact(b.text))
-		case kindTool:
-			fmt.Fprintf(&sb, "- **%s** %s\n", b.name, agent.Redact(m.r.summary(b.name, b.input)))
-		case kindCmdOut:
-			fmt.Fprintf(&sb, "%s\n\n", agent.Redact(b.text))
-		}
-	}
-	name := "teveus-" + time.Now().Format("20060102-150405") + ".md"
-	path := filepath.Join(m.cwd, name)
-	if err := os.WriteFile(path, []byte(sb.String()), 0o644); err != nil {
-		m.note("export failed: "+err.Error(), false)
-		return nil
-	}
-	m.note("exported to "+name, true)
-	return nil
-}
-
-const initPrompt = `Analyze this repository and create (or improve, if it exists) an AGENTS.md at the project root for future coding agents. Include, only when you can verify them from the repo:
-- what the project is, in 2-3 sentences
-- exact commands to build, run, test (including a single test) and lint
-- the code layout: key directories and what lives where
-- conventions you observe (style, naming, error handling, testing patterns)
-- gotchas a newcomer would trip on
-Keep it concise (under ~150 lines), skip generic advice, and don't invent commands.`
-
-func (m *Model) initProject() tea.Cmd {
-	if m.engine == "claude" {
-		return m.send("/init") // Claude Code's own /init
-	}
-	m.add(&block{kind: kindInfo, text: "/init · analysing the project and writing AGENTS.md"})
-	return m.send(initPrompt)
-}

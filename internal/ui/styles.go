@@ -32,7 +32,7 @@ type Theme struct {
 }
 
 var themes = []Theme{
-	{Name: "claude", Dark: true, Accent: "#4FE3C1", Accent2: "#A594FF", Text: "#ECEFF4", Dim: "#A3B0C2", Faint: "#748296",
+	{Name: "teal", Dark: true, Accent: "#4FE3C1", Accent2: "#A594FF", Text: "#ECEFF4", Dim: "#A3B0C2", Faint: "#748296",
 		Border: "#3A485C", Surface: "#121821", SurfaceHi: "#1B2432",
 		Green: "#6EE7B7", Red: "#FB7185", Yellow: "#F5C451", Blue: "#7CC7FF",
 		DiffAdd: "#102921", DiffAddHi: "#1B4B39", DiffDel: "#2D141C", DiffDelHi: "#542030", OnAccent: "#05110E"},
@@ -90,11 +90,6 @@ var (
 	sContent, sLabel, sMeta, sRule, sRuleStrong      lipgloss.Style
 	sTableHeader, sTableCell, sTableNum              lipgloss.Style
 	sResultBody, sErrorBody, sCodeBlock, sCodeInline lipgloss.Style
-
-	// shimmerShades holds the three pre-baked ANSI templates for the status-bar
-	// sweep. Rebuilt inside applyTheme so switching themes updates the sweep
-	// colour immediately while keeping per-frame animation zero-allocation.
-	shimmerShades [3]string
 )
 
 func applyTheme(t Theme) {
@@ -138,15 +133,6 @@ func applyTheme(t Theme) {
 	sDiffDelHi = lipgloss.NewStyle().Background(cDiffDelHi).Foreground(cText).Bold(true)
 	sKey = lipgloss.NewStyle().Background(cSurfaceHi).Foreground(cText).Bold(true).Padding(0, 1)
 
-	peak := lipgloss.Color("#FFFFFF")
-	if !t.Dark {
-		peak = lipgloss.Color("#1A1412")
-	}
-	for d := 0; d < 3; d++ {
-		shimmerShades[d] = lipgloss.NewStyle().
-			Foreground(mix(cAccent, peak, 0.65-float64(d)*0.22)).
-			Render("\x00")
-	}
 }
 
 func init() { applyTheme(themes[0]) }
@@ -184,17 +170,14 @@ func modeLabel(mode string) string {
 	return "ask first"
 }
 
-func modeHelp(mode, engine string) string {
+func modeHelp(mode string) string {
 	switch mode {
 	case "acceptEdits":
 		return "file edits run without asking"
 	case "plan":
 		return "read-only: the agent plans, no changes"
 	case "auto":
-		if engine == "api" {
-			return "every tool runs without asking"
-		}
-		return "Claude decides what is safe to run"
+		return "every tool runs without asking"
 	case "bypassPermissions":
 		return "everything runs without asking"
 	}
@@ -205,12 +188,12 @@ func pill(text string, bg lipgloss.Color) string {
 	return lipgloss.NewStyle().Background(bg).Foreground(cOnAccent).Bold(true).Padding(0, 1).Render(text)
 }
 
-// chip renders a quiet elevated badge (engine pill, stack tag, saver tag).
+// chip renders a quiet elevated badge (engine pill, stack tag).
 func chip(text string, fg lipgloss.Color) string {
 	return lipgloss.NewStyle().Background(cSurfaceHi).Foreground(fg).Padding(0, 1).Render(text)
 }
 
-// softPill renders a low-glare tinted status pill (e.g. active saver, exit code).
+// softPill renders a low-glare tinted status pill (e.g. exit code).
 func softPill(text string, bg, fg lipgloss.Color) string {
 	return lipgloss.NewStyle().Background(bg).Foreground(fg).Padding(0, 1).Render(text)
 }
@@ -257,7 +240,7 @@ func hexRGB(h string) (int, int, int) {
 
 func lerp(a, b int, t float64) int { return a + int(float64(b-a)*t) }
 
-// mix blends two hex colours; used for the shimmer highlight.
+// mix blends two hex colours.
 func mix(a, b lipgloss.Color, t float64) lipgloss.Color {
 	r1, g1, b1 := hexRGB(string(a))
 	r2, g2, b2 := hexRGB(string(b))

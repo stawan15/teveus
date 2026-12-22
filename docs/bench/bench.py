@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Compare teveus with Claude Code and OpenCode on the same small tasks.
+"""Compare teveus with OpenCode on the same small tasks.
 
 Each run gets a fresh copy of docs/demo-app, runs one tool non-interactively
 with every tool call allowed, then checks the result with `go test`.
 
-    python3 docs/bench/bench.py                        # Claude Code vs teveus, and OpenCode vs teveus on Gemini
+    python3 docs/bench/bench.py                        # OpenCode vs teveus on Gemini
     REPS=1 python3 docs/bench/bench.py                 # quicker
-    PAIR=openrouter MODEL=anthropic/claude-haiku-4.5 OPENROUTER_API_KEY=… python3 docs/bench/bench.py
+    PAIR=openrouter MODEL=google/gemini-3.5-flash OPENROUTER_API_KEY=… python3 docs/bench/bench.py
                                                        # OpenCode vs teveus through OpenRouter
 
 Writes docs/bench/results.jsonl (one line per run) and prints a summary.
-Needs: claude (logged in), opencode (with a Google key), teveus built at
-./teveus, and a Google key saved in teveus (/login).
+Needs: opencode (with a Google key), teveus built at ./teveus, and a Google
+key saved in teveus (/login).
 """
 import json, os, shutil, subprocess, sys, tempfile, time
 
@@ -26,7 +26,7 @@ GEMINI = "google/gemini-3.5-flash"
 PRICE = {"in": 0.50, "out": 3.00, "cache_read": 0.05}
 
 PAIR = os.environ.get("PAIR", "")
-MODEL = os.environ.get("MODEL", "anthropic/claude-haiku-4.5")
+MODEL = os.environ.get("MODEL", "google/gemini-3.5-flash")
 
 TASKS = {
     "explain": "What does this project do, and is anything wrong with it? Answer briefly.",
@@ -39,23 +39,15 @@ def tools(task):
     if PAIR == "openrouter":
         return {
             f"opencode ({MODEL})": ["opencode", "run", "--format", "json", "-m", "openrouter/" + MODEL, "--auto", task],
-            f"teveus ({MODEL})": [TEVEUS, "-p", task, "-engine", "api", "-model", "openrouter/" + MODEL, "-json", "-mode", "auto"],
+            f"teveus ({MODEL})": [TEVEUS, "-p", task, "-model", "openrouter/" + MODEL, "-json", "-mode", "auto"],
         }
     return {
-        "claude-code (haiku)": ["claude", "-p", task, "--model", "haiku", "--output-format", "json", "--permission-mode", "bypassPermissions"],
-        "teveus (haiku)": [TEVEUS, "-p", task, "-engine", "claude", "-model", "haiku", "-json", "-mode", "bypassPermissions"],
         "opencode (gemini)": ["opencode", "run", "--format", "json", "-m", GEMINI, "--auto", task],
-        "teveus (gemini)": [TEVEUS, "-p", task, "-engine", "api", "-model", GEMINI, "-json", "-mode", "auto"],
+        "teveus (gemini)": [TEVEUS, "-p", task, "-model", GEMINI, "-json", "-mode", "auto"],
     }
 
 def parse(tool, out):
     """Return input, output, cache_read, cache_write, cost, turns, answer."""
-    if tool.startswith("claude-code"):
-        j = json.loads(out)
-        u = j.get("usage", {})
-        return dict(input=u.get("input_tokens", 0), output=u.get("output_tokens", 0),
-                    cache_read=u.get("cache_read_input_tokens", 0), cache_write=u.get("cache_creation_input_tokens", 0),
-                    cost=j.get("total_cost_usd", 0), turns=j.get("num_turns", 0), answer=j.get("result", ""))
     if tool.startswith("opencode"):
         r = dict(input=0, output=0, cache_read=0, cache_write=0, cost=0.0, turns=0, answer="")
         for line in out.splitlines():

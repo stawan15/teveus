@@ -10,12 +10,12 @@ import (
 	"github.com/stawan15/teveus/internal/agent"
 )
 
-// showHooks lists the Direct API engine's hooks. Claude Code keeps its own,
-// so the command goes to it on that engine.
+// showHooks lists the configured hooks.
 func (m *Model) showHooks() tea.Cmd {
 	eng, ok := m.client.(*agent.Engine)
 	if !ok {
-		return m.send("/hooks")
+		m.note("not connected: /login first", false)
+		return nil
 	}
 	set, path := eng.Hooks()
 	var events []string
@@ -40,7 +40,7 @@ func (m *Model) showHooks() tea.Cmd {
 		}
 	}
 	fmt.Fprintf(&sb, "\nHooks run your own commands around tool calls: `PreToolUse` (exit code 2 blocks the call) and `PostToolUse` (a failing hook's output goes back to the model). "+
-		"Add them to `%s`, in Claude Code's format, for example:\n\n```json\n{\"hooks\": {\"PostToolUse\": [{\"matcher\": \"Edit|Write\", \"hooks\": [{\"type\": \"command\", \"command\": \"gofmt -l .\"}]}]}}\n```\n"+
+		"Add them to `%s`, in this format, for example:\n\n```json\n{\"hooks\": {\"PostToolUse\": [{\"matcher\": \"Edit|Write\", \"hooks\": [{\"type\": \"command\", \"command\": \"gofmt -l .\"}]}]}}\n```\n"+
 		"Hooks are kept there, never in your project, so a repository can't run commands by itself.", path)
 	m.add(&block{kind: kindCmdOut, text: sb.String()})
 	m.refresh()

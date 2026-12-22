@@ -14,8 +14,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-
-	"github.com/stawan15/teveus/internal/claude"
 )
 
 // mockProvider is an OpenAI-compatible server: first call asks to Write a
@@ -60,7 +58,7 @@ func TestAPIEngineLoginAndTurn(t *testing.T) {
 	defer srv.Close()
 	dir := t.TempDir()
 
-	m := New(Config{Claude: claude.Options{Cwd: dir}, Dark: true, Engine: "api"})
+	m := New(Config{Cwd: dir, Dark: true})
 	msgs := make(chan tea.Msg, 1024)
 	var run func(tea.Cmd)
 	run = func(c tea.Cmd) {
@@ -102,7 +100,6 @@ func TestAPIEngineLoginAndTurn(t *testing.T) {
 
 	run(m.Init())
 	step(tea.WindowSizeMsg{Width: 110, Height: 32})
-	pump(10*time.Second, func() bool { return m.sessionID != "" })
 	snap("no provider yet")
 
 	typ("/login")

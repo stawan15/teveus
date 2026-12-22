@@ -10,14 +10,14 @@ import (
 	"github.com/stawan15/teveus/internal/agent"
 )
 
-// showPermissions lists and edits the Direct API engine's saved permission
-// rules: "/permissions", "/permissions allow Bash(npm test:*)",
-// "/permissions deny WebFetch". Claude Code keeps its own rules, so the
-// command goes to it on that engine.
+// showPermissions lists and edits the saved permission rules:
+// "/permissions", "/permissions allow Bash(npm test:*)",
+// "/permissions deny WebFetch".
 func (m *Model) showPermissions(arg string) tea.Cmd {
 	eng, ok := m.client.(*agent.Engine)
 	if !ok {
-		return m.send(strings.TrimSpace("/permissions " + arg))
+		m.note("not connected: /login first", false)
+		return nil
 	}
 	if verb, rule, _ := strings.Cut(strings.TrimSpace(arg), " "); verb == "allow" || verb == "deny" {
 		rule = strings.TrimSpace(rule)

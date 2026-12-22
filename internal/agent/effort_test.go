@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 func TestAnthropicEffortAndThinkingBlocks(t *testing.T) {
@@ -32,7 +32,7 @@ func TestAnthropicEffortAndThinkingBlocks(t *testing.T) {
 	defer srv.Close()
 	store := NewStore(t.TempDir())
 	store.Save("anthropic", Credential{Key: "k", BaseURL: srv.URL})
-	e, _ := Start(Options{Cwd: t.TempDir(), Model: "anthropic/claude-x", Mode: "default", Store: store, Effort: "xhigh"})
+	e, _ := Start(Options{Cwd: t.TempDir(), Model: "anthropic/sonnet-x", Mode: "default", Store: store, Effort: "xhigh"})
 	t.Cleanup(e.Close)
 	r := &run{t: t, e: e}
 	e.Send("any go files?")
@@ -100,8 +100,8 @@ func TestEffortIsLoweredToWhatTheProtocolTakes(t *testing.T) {
 		{"openai/gpt-5", "xhigh", "high", true},
 		{"openai/gpt-5", "high", "high", false},
 		{"openai/gpt-5", "low", "low", false},
-		{"anthropic/claude-x", "max", "max", false},
-		{"anthropic/claude-x", "xhigh", "xhigh", false},
+		{"anthropic/sonnet-x", "max", "max", false},
+		{"anthropic/sonnet-x", "xhigh", "xhigh", false},
 	}
 	for _, c := range cases {
 		got, capped := ClampEffort(c.want, c.model)
@@ -131,7 +131,7 @@ func TestEffortCappedSaysSoOnce(t *testing.T) {
 
 	notices := 0
 	for _, ev := range r.events {
-		if n, ok := ev.(claude.Notice); ok && strings.Contains(n.Text, "Effort lowered") {
+		if n, ok := ev.(backend.Notice); ok && strings.Contains(n.Text, "Effort lowered") {
 			notices++
 		}
 	}
@@ -143,7 +143,7 @@ func TestEffortCappedSaysSoOnce(t *testing.T) {
 	r.until(true)
 	notices = 0
 	for _, ev := range r.events {
-		if n, ok := ev.(claude.Notice); ok && strings.Contains(n.Text, "Effort lowered") {
+		if n, ok := ev.(backend.Notice); ok && strings.Contains(n.Text, "Effort lowered") {
 			notices++
 		}
 	}

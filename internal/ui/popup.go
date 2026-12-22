@@ -70,13 +70,6 @@ type popup struct {
 	hint   string
 	masked bool
 	submit func(m *Model, v string) tea.Cmd
-
-	// localOnly keeps a question in the terminal. The phone page can draw most
-	// sub-windows, but not the ones that decide what the app may do on this
-	// machine: trusting a folder, agreeing to run Claude Code, and anything
-	// whose answer is written to disk for good. A link that leaks must not be
-	// able to widen what the agent is allowed to touch.
-	localOnly bool
 }
 
 func (p *popup) open() bool { return p.mode != popNone }
@@ -131,7 +124,7 @@ func fuzzyFilter(items []choice, q string, paths bool) []choice {
 		extra := strings.ToLower(it.desc + " " + it.group + " " + it.key + " " + it.badge)
 		total, ok := 0, true
 		// Every word must match: the label scores best, then the full name,
-		// group, price or badge ("claude fable", "free", "openai mini").
+		// group, price or badge ("sonnet fable", "free", "openai mini").
 		for _, w := range words {
 			s, hit := fuzzyScore(w, label)
 			for _, a := range it.aliases {

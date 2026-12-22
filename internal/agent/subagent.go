@@ -6,29 +6,11 @@ import (
 	"strings"
 )
 
-// leanSkipped are rarely-used built-in tools omitted when LeanTools is enabled
-// on the Direct API engine to save input tokens on every step.
-var leanSkipped = map[string]bool{
-	"NotebookEdit": true, "TodoWrite": true, "WebFetch": true,
-	"BashOutput": true, "KillShell": true,
-}
-
 // tools lists what the model may call. The main conversation also gets Task;
 // a subagent doesn't, so subagents never nest.
 func (e *Engine) tools(main bool) []tool {
-	e.mu.Lock()
-	lean := e.opts.LeanTools
-	e.mu.Unlock()
-	var list []tool
-	for _, t := range tools {
-		if lean && leanSkipped[t.def.Name] {
-			continue
-		}
-		list = append(list, t)
-	}
-	if !lean {
-		list = append(list, webFetchTool, notebookTool)
-	}
+	list := append([]tool(nil), tools...)
+	list = append(list, webFetchTool, notebookTool)
 	if _, _, ok := searchKey(e.opts.Store); ok {
 		list = append(list, tool{access: network, def: ToolDef{Name: "WebSearch",
 			Description: "Search the web. Returns titles, URLs and snippets; WebFetch a result to read it.",
@@ -70,14 +52,20 @@ const subagentPrompt = `You are a research subagent working for a coding agent i
 // subConv is a subagent's own conversation.
 type subConv struct {
 	e    *Engine
+	box  *Toolbox
 	hist []Message
 }
+
+func (c *subConv) toolbox() *Toolbox { return c.box }
 
 func (c *subConv) system() string {
 	var sb strings.Builder
 	sb.WriteString(subagentPrompt)
 	sb.WriteString("\n\n# Environment\n- Working directory: " + c.e.opts.Cwd + "\n")
 	sb.WriteString(skillsPrompt(c.e.custom()))
+	if ins := projectInstructions(c.e.opts.Cwd); ins != "" {
+		sb.WriteString("\n# Project instructions (from the repository; follow them)\n" + ins + "\n")
+	}
 	return sb.String()
 }
 
@@ -95,17 +83,8 @@ func (e *Engine) runTask(ctx context.Context, id string, in map[string]any) (str
 	if err != nil {
 		return "", err
 	}
-	e.mu.Lock()
-	sub := e.opts.SubagentModel
-	e.mu.Unlock()
-	if sub != "" {
-		// A model that can't be reached (key removed) falls back to the main one.
-		if c, m, err := e.clientFor(sub); err == nil {
-			client, modelID = c, m
-		}
-	}
 	readOnlyTools := e.subagentTools()
-	conv := &subConv{e: e, hist: []Message{{Role: "user", Text: prompt}}}
+	conv := &subConv{e: e, box: NewToolbox(e.box.Cwd), hist: []Message{{Role: "user", Text: prompt}}}
 	if _, _, err := e.loop(ctx, client, modelID, conv, readOnlyTools, id); err != nil {
 		return "", err
 	}

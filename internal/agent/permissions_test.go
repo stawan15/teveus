@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 func TestRuleMatching(t *testing.T) {
@@ -70,7 +70,7 @@ func TestAlwaysSavesARuleAndDenyWins(t *testing.T) {
 	t.Cleanup(e.Close)
 	r := &run{t: t, e: e}
 	asks := func() int {
-		return r.count(func(e claude.Event) bool { _, ok := e.(*claude.PermissionRequest); return ok })
+		return r.count(func(e backend.Event) bool { _, ok := e.(*backend.PermissionRequest); return ok })
 	}
 
 	// "a" on the first prompt saves Bash(echo one:*)… which is "echo" + a word.
@@ -78,13 +78,13 @@ func TestAlwaysSavesARuleAndDenyWins(t *testing.T) {
 	for {
 		ev := <-e.Events()
 		r.events = append(r.events, ev)
-		if p, ok := ev.(*claude.PermissionRequest); ok {
+		if p, ok := ev.(*backend.PermissionRequest); ok {
 			if p.AlwaysLabel != "always allow `echo one` commands in this project" {
 				t.Fatalf("label %q", p.AlwaysLabel)
 			}
 			e.Allow(p, true)
 		}
-		if _, ok := ev.(claude.Result); ok {
+		if _, ok := ev.(backend.Result); ok {
 			break
 		}
 	}

@@ -22,9 +22,6 @@ func TestOpenLoginListsEveryProvider(t *testing.T) {
 			t.Errorf("%q has no description", c.label)
 		}
 	}
-	if _, ok := byValue["claude"]; !ok {
-		t.Error("Claude Code isn't offered")
-	}
 	for _, p := range agent.Providers {
 		if _, ok := byValue[p.ID]; !ok {
 			t.Errorf("%s is missing", p.ID)

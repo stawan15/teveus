@@ -8,8 +8,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// A slider picks one of a few ordered levels (guidance, minimal code,
-// reasoning effort): the choices sit on a track and ← → moves along it.
+// A slider picks one of a few ordered levels (reasoning effort, or a CLI
+// command's options): the choices sit on a track and ← → moves along it.
 //
 //	off ●━━━━━━━━━━●━━━━━━━━━━○──────────○ strict
 

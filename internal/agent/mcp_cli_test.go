@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// The command line Claude Code uses has to work the same here.
+// The standard .mcp.json command line has to work the same here.
 func TestMCPAddHTTPUserScope(t *testing.T) {
 	cfg := t.TempDir()
 	out, err := MCPAdd(MCPAddOptions{
@@ -219,8 +219,30 @@ func TestMCPEnableDisableFromCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	proj, _, _ := readMCPFile(filepath.Join(dir, ".mcp.json"))
-	if !proj["proj"].Disabled {
-		t.Error("the project file wasn't updated")
+	if proj["proj"].Disabled {
+		t.Error("the project file was changed by a local toggle")
+	}
+	if !loadProjectDisabled(cfg, dir)["proj"] {
+		t.Error("the local toggle wasn't saved")
+	}
+	list := MCPList(dir, cfg)
+	found := false
+	for _, e := range list {
+		if e.Name == "proj" && e.Scope == "project" {
+			found = true
+			if !e.Disabled {
+				t.Error("list doesn't show the project server as off")
+			}
+		}
+	}
+	if !found {
+		t.Error("project server missing from list")
+	}
+	if err := MCPSetEnabled("proj", true, dir, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if loadProjectDisabled(cfg, dir)["proj"] {
+		t.Error("still disabled locally")
 	}
 	if err := MCPSetEnabled("nope", true, dir, cfg); err == nil {
 		t.Error("an unknown server was accepted")

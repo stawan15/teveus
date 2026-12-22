@@ -11,9 +11,9 @@ import (
 
 // UsageRecord is one billed model response, appended to usage.jsonl.
 //
-// The file is a plain append-only ledger so other tools (the claude-monitor
-// menu bar app, scripts) can read real token usage and cost without talking to
-// a running teveus. Field names are lowerCamelCase to match those readers.
+// The file is a plain append-only ledger so other tools (a menu bar app,
+// scripts) can read real token usage and cost without talking to a running
+// teveus. Field names are lowerCamelCase to match those readers.
 type UsageRecord struct {
 	Time       time.Time `json:"time"`
 	ID         string    `json:"id"`

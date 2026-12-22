@@ -1,15 +1,14 @@
-// Package agent is teveus's own coding agent: it calls provider APIs
-// directly (Anthropic, or any OpenAI-compatible API such as OpenAI, Gemini,
-// OpenRouter, Groq, DeepSeek, xAI, Mistral, OpenCode, Ollama, LM Studio), runs the
-// tools itself, and speaks the same claude.Event protocol as the Claude Code
-// engine so the UI treats both alike.
+// Package agent is teveus's coding agent: it calls provider APIs directly
+// (Anthropic, or any OpenAI-compatible API such as OpenAI, Gemini, OpenRouter,
+// Groq, DeepSeek, xAI, Mistral, OpenCode, Ollama, LM Studio) and runs the tools
+// itself. It emits backend.Event values, which the UI consumes.
 package agent
 
 import (
 	"context"
 	"encoding/json"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // Protocol is the wire format a provider speaks.
@@ -81,13 +80,12 @@ func ProviderByID(id string) (Provider, bool) {
 type Message struct {
 	Role       string          // "user", "assistant" or "tool"
 	Text       string          // user/assistant text
-	Images     []claude.Image  `json:",omitempty"` // user: pictures sent with the text
+	Images     []backend.Image `json:",omitempty"` // user: pictures sent with the text
 	ToolCalls  []ToolCall      // assistant
 	Reasoning  json.RawMessage `json:",omitempty"` // assistant: opaque reasoning state to send back (OpenRouter reasoning_details)
 	ToolCallID string          // tool
 	Result     string          // tool
 	IsError    bool            // tool
-	Pruned     bool            `json:",omitempty"` // tool: the result is sent as a short note (prune.go); Result keeps the original
 }
 
 type ToolCall struct {

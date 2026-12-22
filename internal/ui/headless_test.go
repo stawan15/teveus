@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/stawan15/teveus/internal/agent"
-	"github.com/stawan15/teveus/internal/claude"
 )
 
 func TestHeadlessRun(t *testing.T) {
@@ -24,7 +23,7 @@ func TestHeadlessRun(t *testing.T) {
 			agent.NewStore(configDir()).Save("custom", agent.Credential{Key: "sk-test", BaseURL: srv.URL})
 			dir := t.TempDir()
 			var out, errs bytes.Buffer
-			cfg := Config{Claude: claude.Options{Cwd: dir, Model: "custom/coder-large", PermissionMode: mode}, Engine: "api"}
+			cfg := Config{Cwd: dir, Model: "custom/coder-large", Mode: mode}
 			if err := RunHeadless(cfg, "make hello.txt", true, &out, &errs); err != nil {
 				t.Fatalf("%v (%s)", err, errs.String())
 			}

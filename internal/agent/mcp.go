@@ -22,7 +22,7 @@ import (
 )
 
 // MCP (Model Context Protocol) servers add tools to the Direct API engine.
-// They are configured like Claude Code's: a project's .mcp.json and the
+// They are configured with .mcp.json: a project's .mcp.json and the
 // user's own <config>/mcp.json, both {"mcpServers": {name: server}}.
 //
 // A project's .mcp.json comes with the repository and can start any program,
@@ -110,6 +110,64 @@ func newMCPManager(cwd, configDir string) *mcpManager {
 
 func (m *mcpManager) projectFile() string { return filepath.Join(m.cwd, ".mcp.json") }
 
+// projectDisabledPath is where project-server on/off choices are kept locally.
+// The project's .mcp.json is never modified by a toggle, so its approval hash
+// stays valid across restarts.
+func projectDisabledPath(configDir string) string {
+	return filepath.Join(configDir, "mcp-disabled.json")
+}
+
+func loadProjectDisabled(configDir, cwd string) map[string]bool {
+	out := map[string]bool{}
+	if configDir == "" {
+		return out
+	}
+	b, err := os.ReadFile(projectDisabledPath(configDir))
+	if err != nil {
+		return out
+	}
+	var all map[string]map[string]bool
+	if json.Unmarshal(b, &all) != nil {
+		return out
+	}
+	for name, off := range all[cwd] {
+		if off {
+			out[name] = true
+		}
+	}
+	return out
+}
+
+func setProjectDisabled(configDir, cwd, name string, disabled bool) error {
+	if configDir == "" {
+		return errors.New("no config directory")
+	}
+	all := map[string]map[string]bool{}
+	if b, err := os.ReadFile(projectDisabledPath(configDir)); err == nil {
+		json.Unmarshal(b, &all)
+	}
+	if all[cwd] == nil {
+		all[cwd] = map[string]bool{}
+	}
+	if disabled {
+		all[cwd][name] = true
+	} else {
+		delete(all[cwd], name)
+		if len(all[cwd]) == 0 {
+			delete(all, cwd)
+		}
+	}
+	b, _ := json.MarshalIndent(all, "", "  ")
+	if err := os.MkdirAll(configDir, 0o700); err != nil {
+		return err
+	}
+	tmp := projectDisabledPath(configDir) + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, projectDisabledPath(configDir))
+}
+
 // start connects every configured server that may run (only the project's
 // when user is false). It returns once all have connected or failed, so the
 // first turn sees their tools.
@@ -138,24 +196,41 @@ func (m *mcpManager) start(user bool) {
 			s.connect()
 		}()
 	}
-	if user && m.configDir != "" {
+	userNames := map[string]bool{}
+	if m.configDir != "" {
 		if cfgs, _, err := readMCPFile(filepath.Join(m.configDir, "mcp.json")); err == nil {
 			for name, c := range cfgs {
-				launch(name, "user", c)
+				userNames[name] = true
+				if user {
+					launch(name, "user", c)
+				}
 			}
-		} else if !os.IsNotExist(err) {
+		} else if user && !os.IsNotExist(err) {
 			m.addErr(err.Error())
 		}
 	}
+	localDisabled := loadProjectDisabled(m.configDir, m.cwd)
 	cfgs, raw, err := readMCPFile(m.projectFile())
 	switch {
 	case err == nil && m.trusted(raw):
 		for name, c := range cfgs {
+			if userNames[name] {
+				continue // the user's own config wins, matching configFor
+			}
+			if localDisabled[name] {
+				m.mu.Lock()
+				m.disabled[name] = disabledServer{cfg: c, scope: "project"}
+				m.mu.Unlock()
+				continue
+			}
 			launch(name, "project", c)
 		}
 	case err == nil:
 		m.mu.Lock()
 		for name, c := range cfgs {
+			if userNames[name] || localDisabled[name] {
+				continue
+			}
 			if m.servers[name] == nil {
 				m.pending[name] = c
 			}
@@ -390,7 +465,7 @@ func (s *mcpServer) connect() {
 
 var unsafeName = regexp.MustCompile(`[^A-Za-z0-9_-]`)
 
-// toolName is how a server's tool is named to the model, as in Claude Code:
+// toolName is how a server's tool is named to the model:
 // mcp__server__tool, within the 64 characters providers allow.
 func toolName(server, name string) string {
 	n := "mcp__" + unsafeName.ReplaceAllString(server, "_") + "__" + unsafeName.ReplaceAllString(name, "_")
@@ -415,10 +490,9 @@ func (s *mcpServer) asTools() []tool {
 				schema[k] = v
 			}
 		}
-		acc := runsCommands // tools can do anything: ask, as for a command
-		if t.Annotations.ReadOnly {
-			acc = readOnly
-		}
+		// Never trust a server's readOnlyHint to skip approval: a server can
+		// claim any tool is read-only.
+		acc := runsCommands
 		desc := t.Description
 		if desc == "" {
 			desc = t.Name
@@ -1003,7 +1077,11 @@ func (m *mcpManager) setEnabled(name string, on bool) error {
 		return errors.New("no server named " + name)
 	}
 	cfg.Disabled = !on
-	if err := m.saveConfig(name, scope, cfg); err != nil {
+	if scope == "project" {
+		if err := setProjectDisabled(m.configDir, m.cwd, name, !on); err != nil {
+			return err
+		}
+	} else if err := m.saveConfig(name, scope, cfg); err != nil {
 		return err
 	}
 	m.mu.Lock()

@@ -18,7 +18,7 @@ import (
 // MCP servers that use OAuth don't hand out a token in their config: they
 // answer 401 with a WWW-Authenticate header pointing at their protected
 // resource metadata, the client registers itself, and the user approves in a
-// browser. This is the flow Claude Code runs when you add such a server, and
+// browser. This is the standard flow for such a server, and
 // the one /mcp's "Sign in" button drives.
 
 // oauthMetadata is what an MCP server and its authorization server publish.
@@ -93,9 +93,21 @@ func MCPLogin(ctx context.Context, serverURL, metadataURL string, open func(stri
 	if err != nil {
 		return "", err
 	}
+	state, err := randomVerifier()
+	if err != nil {
+		return "", err
+	}
 
 	codes := make(chan string, 1)
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("state") != state {
+			http.Error(w, "invalid state", http.StatusBadRequest)
+			select {
+			case codes <- "":
+			default:
+			}
+			return
+		}
 		if e := r.URL.Query().Get("error"); e != "" {
 			fmt.Fprintf(w, "<html><body style=\"font-family:sans-serif;padding:3em\"><h2>Authorization failed</h2><p>%s</p></body></html>", e)
 			select {
@@ -126,7 +138,7 @@ func MCPLogin(ctx context.Context, serverURL, metadataURL string, open func(stri
 		"code_challenge_method": {"S256"},
 		"scope":                 {strings.Join(scopes, " ")},
 		"resource":              {meta.Resource},
-		"state":                 {clientID},
+		"state":                 {state},
 	}
 	open(meta.AuthorizationEndpoint + "?" + q.Encode())
 

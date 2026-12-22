@@ -7,11 +7,11 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 type fakeBackend struct {
-	claude.Backend
+	backend.Backend
 	interrupts int
 }
 
@@ -103,7 +103,7 @@ func TestEscStateResetsAfterTurnFinishes(t *testing.T) {
 	if !m.interrupting {
 		t.Fatalf("expected interrupting=true")
 	}
-	m.handleEvent(claude.Result{Subtype: "error_during_execution", IsError: true})
+	m.handleEvent(backend.Result{Subtype: "error_during_execution", IsError: true})
 	if m.busy || m.interrupting {
 		t.Fatalf("expected busy=false and interrupting=false after Result")
 	}

@@ -9,7 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 const maxSessions = 9
@@ -18,8 +18,7 @@ const maxSessions = 9
 // its state in the Model's fields; the others are parked here and keep
 // running, and their events are applied by swapping them in for a moment.
 type session struct {
-	client claude.Backend
-	engine string
+	client backend.Backend
 	gen    int
 
 	blocks   []*block
@@ -33,28 +32,27 @@ type session struct {
 	queue     []string
 	phase     string
 	turnStart time.Time
-	perms     []*claude.PermissionRequest
+	perms     []*backend.PermissionRequest
 
-	sessionID, handoff, model, mode string
-	cost, prevCost                  float64
-	context, contextMax             int
-	planTier                        string
-	commands                        []claude.Command
-	models                          []claude.ModelInfo
-	warnedCtx, promptedModel        bool
-	noProvider                      *block
-	tokIn, tokOut, tokCache         int
-	turnIn, turnOut, turnCache      int
-	turnTools                       int
-	lastTurnIn, lastTurnOut         int
-	lastTurnCache                   int
-	lastTurnCost                    float64
-	subagents                       []*subagentState
-	touchedFiles                    []touchedFile
+	sessionID, model, mode     string
+	cost, prevCost             float64
+	context, contextMax        int
+	planTier                   string
+	commands                   []backend.Command
+	models                     []backend.ModelInfo
+	promptedModel              bool
+	noProvider                 *block
+	tokIn, tokOut, tokCache    int
+	turnIn, turnOut, turnCache int
+	turnTools                  int
+	lastTurnIn, lastTurnOut    int
+	lastTurnCache              int
+	lastTurnCost               float64
+	subagents                  []*subagentState
+	touchedFiles               []touchedFile
 
 	cwd, branch string
 	files       []string
-	wt          *worktree // set when the session works in its own git worktree
 
 	draft  string
 	scroll int
@@ -63,14 +61,14 @@ type session struct {
 
 func (m *Model) save() {
 	s := m.sessions[m.cur]
-	s.client, s.engine, s.gen = m.client, m.engine, m.gen
+	s.client, s.gen = m.client, m.gen
 	s.blocks, s.tools, s.stream, s.todos, s.tasks, s.turnFrom = m.blocks, m.tools, m.stream, m.todos, m.tasks, m.turnFrom
 	s.queue = m.queue
 	s.busy, s.phase, s.turnStart, s.perms = m.busy, m.phase, m.turnStart, m.perms
-	s.sessionID, s.handoff, s.model, s.mode = m.sessionID, m.handoff, m.model, m.mode
+	s.sessionID, s.model, s.mode = m.sessionID, m.model, m.mode
 	s.cost, s.prevCost, s.context, s.contextMax, s.planTier = m.cost, m.prevCost, m.context, m.contextMax, m.planTier
 	s.commands, s.models = m.commands, m.models
-	s.warnedCtx, s.promptedModel, s.noProvider = m.warnedCtx, m.promptedModel, m.noProvider
+	s.promptedModel, s.noProvider = m.promptedModel, m.noProvider
 	s.tokIn, s.tokOut, s.tokCache = m.tokIn, m.tokOut, m.tokCache
 	s.turnIn, s.turnOut, s.turnCache, s.turnTools = m.turnIn, m.turnOut, m.turnCache, m.turnTools
 	s.lastTurnIn, s.lastTurnOut, s.lastTurnCache, s.lastTurnCost = m.lastTurnIn, m.lastTurnOut, m.lastTurnCache, m.lastTurnCost
@@ -80,26 +78,26 @@ func (m *Model) save() {
 
 func (m *Model) load() {
 	s := m.sessions[m.cur]
-	m.client, m.engine, m.gen = s.client, s.engine, s.gen
+	m.client, m.gen = s.client, s.gen
 	m.blocks, m.tools, m.stream, m.todos, m.tasks, m.turnFrom = s.blocks, s.tools, s.stream, s.todos, s.tasks, s.turnFrom
 	m.queue = s.queue
 	m.busy, m.phase, m.turnStart, m.perms = s.busy, s.phase, s.turnStart, s.perms
-	m.sessionID, m.handoff, m.model, m.mode = s.sessionID, s.handoff, s.model, s.mode
+	m.sessionID, m.model, m.mode = s.sessionID, s.model, s.mode
 	m.cost, m.prevCost, m.context, m.contextMax, m.planTier = s.cost, s.prevCost, s.context, s.contextMax, s.planTier
 	m.commands, m.models = s.commands, s.models
-	m.warnedCtx, m.promptedModel, m.noProvider = s.warnedCtx, s.promptedModel, s.noProvider
+	m.promptedModel, m.noProvider = s.promptedModel, s.noProvider
 	m.tokIn, m.tokOut, m.tokCache = s.tokIn, s.tokOut, s.tokCache
 	m.turnIn, m.turnOut, m.turnCache, m.turnTools = s.turnIn, s.turnOut, s.turnCache, s.turnTools
 	m.lastTurnIn, m.lastTurnOut, m.lastTurnCache, m.lastTurnCost = s.lastTurnIn, s.lastTurnOut, s.lastTurnCache, s.lastTurnCost
 	m.subagents, m.touchedFiles = s.subagents, s.touchedFiles
 	if s.cwd != "" {
 		m.cwd, m.r.cwd, m.branch, m.files = s.cwd, s.cwd, s.branch, s.files
-		m.setProject(s.cwd)
+		m.refreshSkillCount(s.cwd)
 	}
 }
 
 // backgroundEvent applies an event to a session that isn't on screen.
-func (m *Model) backgroundEvent(i int, ev claude.Event) {
+func (m *Model) backgroundEvent(i int, ev backend.Event) {
 	pop, notice, noticeOK, noticeAt := m.pop, m.notice, m.noticeOK, m.noticeAt
 	cur := m.cur
 	m.save()
@@ -256,11 +254,11 @@ func (m *Model) switchTo(i int) tea.Cmd {
 	return nil
 }
 
-func (m *Model) newSession() tea.Cmd { return m.addSession(m.home, m.homeBranch, nil) }
+func (m *Model) newSession() tea.Cmd { return m.addSession(m.home, m.homeBranch) }
 
-// addSession starts another conversation in cwd (the project, or a worktree
-// of it) and puts it on screen; the one it replaces keeps running.
-func (m *Model) addSession(cwd, branch string, wt *worktree) tea.Cmd {
+// addSession starts another conversation in cwd and puts it on screen; the one
+// it replaces keeps running.
+func (m *Model) addSession(cwd, branch string) tea.Cmd {
 	switch {
 	case m.engine == "":
 		m.note("connect an AI first: /login", false)
@@ -271,25 +269,19 @@ func (m *Model) addSession(cwd, branch string, wt *worktree) tea.Cmd {
 	}
 	m.save()
 	m.rememberView()
-	m.sessions = append(m.sessions, &session{follow: true, wt: wt})
+	m.sessions = append(m.sessions, &session{follow: true})
 	m.cur = len(m.sessions) - 1
 	m.client, m.gen = nil, 0
 	m.resetConversation()
 	var index tea.Cmd
-	if cwd != m.cwd || wt != nil {
+	if cwd != m.cwd || branch != m.branch {
 		m.cwd, m.r.cwd, m.branch, m.files = cwd, cwd, branch, nil
-		m.setProject(cwd)
+		m.refreshSkillCount(cwd)
 		index = indexFiles(cwd)
 	}
-	opts := m.cfg.Claude
-	opts.Resume, opts.Continue = "", false
-	cmd := m.start(opts)
+	cmd := m.start("")
 	m.showView(m.sessions[m.cur])
-	if wt != nil {
-		m.note(fmt.Sprintf("session %d in its own worktree on %s", m.cur+1, branch), true)
-	} else {
-		m.note(fmt.Sprintf("session %d", m.cur+1), true)
-	}
+	m.note(fmt.Sprintf("session %d", m.cur+1), true)
 	return tea.Batch(cmd, index)
 }
 
@@ -302,16 +294,11 @@ func (m *Model) closeSession() tea.Cmd {
 		m.client.Close()
 	}
 	i := m.cur
-	wt := m.sessions[i].wt
 	m.sessions = append(m.sessions[:i], m.sessions[i+1:]...)
 	m.cur = min(i, len(m.sessions)-1)
 	m.load()
 	m.showView(m.sessions[m.cur])
-	if wt != nil {
-		m.note(fmt.Sprintf("closed session %d: %s", i+1, removeWorktree(*wt)), true)
-	} else {
-		m.note(fmt.Sprintf("closed session %d", i+1), true)
-	}
+	m.note(fmt.Sprintf("closed session %d", i+1), true)
 	return nil
 }
 
@@ -339,8 +326,6 @@ func (m *Model) openSessions() {
 	}
 	cs = append(cs, choice{label: "+  New session", desc: "start another conversation; this one keeps running",
 		run: func(m *Model) tea.Cmd { return m.newSession() }})
-	cs = append(cs, choice{label: "+  New session in a git worktree", desc: "its own copy of the repository, so sessions don't overwrite each other",
-		run: func(m *Model) tea.Cmd { return m.newWorktree() }})
 	if len(m.sessions) > 1 {
 		cs = append(cs, choice{label: "×  Close this session", desc: "stop and remove session " + strconv.Itoa(m.cur+1),
 			run: func(m *Model) tea.Cmd { return m.closeSession() }})
@@ -358,9 +343,6 @@ func (m *Model) closeAllSessions() {
 	for _, s := range m.sessions {
 		if s.client != nil {
 			s.client.Close()
-		}
-		if s.wt != nil {
-			removeWorktree(*s.wt)
 		}
 	}
 }

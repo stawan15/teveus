@@ -7,23 +7,23 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 type tabBackend struct {
-	ch     chan claude.Event
+	ch     chan backend.Event
 	closed bool
 }
 
-func (f *tabBackend) Events() <-chan claude.Event                  { return f.ch }
-func (f *tabBackend) Send(string) error                            { return nil }
-func (f *tabBackend) SendImages(string, []claude.Image) error      { return nil }
-func (f *tabBackend) Interrupt() error                             { return nil }
-func (f *tabBackend) SetPermissionMode(string) error               { return nil }
-func (f *tabBackend) SetModel(string) error                        { return nil }
-func (f *tabBackend) Allow(*claude.PermissionRequest, bool) error  { return nil }
-func (f *tabBackend) Deny(*claude.PermissionRequest, string) error { return nil }
-func (f *tabBackend) Close()                                       { f.closed = true }
+func (f *tabBackend) Events() <-chan backend.Event                  { return f.ch }
+func (f *tabBackend) Send(string) error                             { return nil }
+func (f *tabBackend) SendImages(string, []backend.Image) error      { return nil }
+func (f *tabBackend) Interrupt() error                              { return nil }
+func (f *tabBackend) SetPermissionMode(string) error                { return nil }
+func (f *tabBackend) SetModel(string) error                         { return nil }
+func (f *tabBackend) Allow(*backend.PermissionRequest, bool) error  { return nil }
+func (f *tabBackend) Deny(*backend.PermissionRequest, string) error { return nil }
+func (f *tabBackend) Close()                                        { f.closed = true }
 
 // twoSessions returns a model whose session 1 is on screen and session 2 is
 // parked, each with its own backend.
@@ -31,24 +31,24 @@ func twoSessions(t *testing.T) (*Model, *tabBackend, *tabBackend) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	m := New(Config{Dark: true})
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	a, b := &tabBackend{ch: make(chan claude.Event)}, &tabBackend{ch: make(chan claude.Event)}
-	m.engine, m.client, m.gen, m.genSeq = "claude", a, 1, 2
+	a, b := &tabBackend{ch: make(chan backend.Event)}, &tabBackend{ch: make(chan backend.Event)}
+	m.engine, m.client, m.gen, m.genSeq = "api", a, 1, 2
 	m.add(&block{kind: kindUser, text: "first task"})
 	m.sessions = append(m.sessions, &session{
-		client: b, engine: "claude", gen: 2, tools: map[string]*block{}, follow: true,
+		client: b, gen: 2, tools: map[string]*block{}, follow: true,
 		blocks: []*block{{kind: kindUser, text: "second task"}},
 	})
 	return m, a, b
 }
 
-func assistantText(s string) claude.Event {
-	return claude.AssistantMessage{Blocks: []claude.ContentBlock{{Type: "text", Text: s}}}
+func assistantText(s string) backend.Event {
+	return backend.AssistantMessage{Blocks: []backend.ContentBlock{{Type: "text", Text: s}}}
 }
 
 func TestBackgroundSessionKeepsWorking(t *testing.T) {
 	m, _, _ := twoSessions(t)
 	m.openHelp()
-	m.Update(eventMsg{gen: 2, ev: &claude.PermissionRequest{ToolName: "Bash"}, ch: nil})
+	m.Update(eventMsg{gen: 2, ev: &backend.PermissionRequest{ToolName: "Bash"}, ch: nil})
 	if m.pop.mode == popNone {
 		t.Fatal("an event from another session closed the popup on screen")
 	}
@@ -184,11 +184,11 @@ func TestSpendAcrossSessions(t *testing.T) {
 
 func TestNotifyNamesTheSession(t *testing.T) {
 	m, _, _ := twoSessions(t)
-	if got := m.notifyText("Claude finished"); got != "session 1: Claude finished" {
+	if got := m.notifyText("AI finished"); got != "session 1: AI finished" {
 		t.Fatalf("got %q", got)
 	}
 	m.sessions = m.sessions[:1]
-	if got := m.notifyText("Claude finished"); got != "Claude finished" {
+	if got := m.notifyText("AI finished"); got != "AI finished" {
 		t.Fatalf("one session needs no label, got %q", got)
 	}
 }

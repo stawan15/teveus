@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // script is a mock provider: each request gets the next scripted SSE reply,
@@ -90,7 +90,7 @@ func oaiText(parts ...string) string {
 type run struct {
 	t      *testing.T
 	e      *Engine
-	events []claude.Event
+	events []backend.Event
 }
 
 func startEngine(t *testing.T, provider string, cred Credential, model, mode string) (*run, string) {
@@ -108,20 +108,20 @@ func startEngine(t *testing.T, provider string, cred Credential, model, mode str
 
 // until drains events, answering permission prompts with allow, until a
 // Result arrives.
-func (r *run) until(allow bool) claude.Result {
+func (r *run) until(allow bool) backend.Result {
 	timeout := time.After(10 * time.Second)
 	for {
 		select {
 		case ev := <-r.e.Events():
 			r.events = append(r.events, ev)
 			switch e := ev.(type) {
-			case *claude.PermissionRequest:
+			case *backend.PermissionRequest:
 				if allow {
 					r.e.Allow(e, false)
 				} else {
 					r.e.Deny(e, "no")
 				}
-			case claude.Result:
+			case backend.Result:
 				return e
 			}
 		case <-timeout:
@@ -130,7 +130,7 @@ func (r *run) until(allow bool) claude.Result {
 	}
 }
 
-func (r *run) count(match func(claude.Event) bool) int {
+func (r *run) count(match func(backend.Event) bool) int {
 	n := 0
 	for _, ev := range r.events {
 		if match(ev) {
@@ -158,12 +158,12 @@ func TestOpenAIProtocolToolLoop(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(dir, "hello.txt")); string(b) != "hi\n" {
 		t.Fatalf("hello.txt = %q", b)
 	}
-	if n := r.count(func(e claude.Event) bool { _, ok := e.(*claude.PermissionRequest); return ok }); n != 1 {
+	if n := r.count(func(e backend.Event) bool { _, ok := e.(*backend.PermissionRequest); return ok }); n != 1 {
 		t.Fatalf("permission requests = %d, want 1", n)
 	}
-	var ready claude.Ready
+	var ready backend.Ready
 	for _, ev := range r.events {
-		if rd, ok := ev.(claude.Ready); ok {
+		if rd, ok := ev.(backend.Ready); ok {
 			ready = rd
 		}
 	}
@@ -207,10 +207,10 @@ func TestAnthropicProtocolReadThenEdit(t *testing.T) {
 			`data: {"type":"content_block_stop","index":0}`,
 			`data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}`),
 	}}
-	srv := httptest.NewServer(s.handler(t, `{"data":[{"id":"claude-x","display_name":"Claude X"}]}`))
+	srv := httptest.NewServer(s.handler(t, `{"data":[{"id":"sonnet-x","display_name":"Sonnet X"}]}`))
 	defer srv.Close()
 
-	r, dir := startEngine(t, "anthropic", Credential{Key: "k", BaseURL: srv.URL}, "anthropic/claude-x", "acceptEdits")
+	r, dir := startEngine(t, "anthropic", Credential{Key: "k", BaseURL: srv.URL}, "anthropic/sonnet-x", "acceptEdits")
 	os.WriteFile(filepath.Join(dir, "a.go"), []byte("package a // old\n"), 0o644)
 	r.e.Send("rename old to new")
 	res := r.until(true)
@@ -221,7 +221,7 @@ func TestAnthropicProtocolReadThenEdit(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(dir, "a.go")); string(b) != "package a // new\n" {
 		t.Fatalf("a.go = %q", b)
 	}
-	if n := r.count(func(e claude.Event) bool { _, ok := e.(*claude.PermissionRequest); return ok }); n != 0 {
+	if n := r.count(func(e backend.Event) bool { _, ok := e.(*backend.PermissionRequest); return ok }); n != 0 {
 		t.Fatalf("acceptEdits should not ask, got %d prompts", n)
 	}
 	// Tool results go back as a user turn with a tool_result block, and the
@@ -395,7 +395,7 @@ func TestInjectedMessageJoinsTheRunningTurn(t *testing.T) {
 	// And the UI was told where it landed, inside the same turn.
 	var sawUser bool
 	for _, ev := range r.events {
-		if um, ok := ev.(claude.UserMessage); ok && um.Text == "also mention the tests" {
+		if um, ok := ev.(backend.UserMessage); ok && um.Text == "also mention the tests" {
 			sawUser = true
 		}
 	}
@@ -457,7 +457,7 @@ func TestEmptyReplyIsAskedAgain(t *testing.T) {
 	// The answer the user sees is the real one, not the empty first reply.
 	seen := ""
 	for _, ev := range r.events {
-		if am, ok := ev.(claude.AssistantMessage); ok {
+		if am, ok := ev.(backend.AssistantMessage); ok {
 			for _, b := range am.Blocks {
 				seen += b.Text
 			}
@@ -506,7 +506,7 @@ func TestCredentialCommandsAskEvenInAuto(t *testing.T) {
 	}
 	var asked bool
 	for _, ev := range r.events {
-		if pr, ok := ev.(*claude.PermissionRequest); ok {
+		if pr, ok := ev.(*backend.PermissionRequest); ok {
 			asked = true
 			if pr.ToolName != "Bash" {
 				t.Fatalf("asked about %s", pr.ToolName)

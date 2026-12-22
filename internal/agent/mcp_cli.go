@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// MCP servers from the command line, in the shape Claude Code uses:
+// MCP servers from the command line, in the standard .mcp.json shape:
 //
 //	teveus mcp add --transport http --scope user pastel https://host/api/mcp
 //	teveus mcp add --scope project notes npx -y @modelcontextprotocol/server-filesystem ~/notes
@@ -20,7 +20,7 @@ import (
 // "user" is this machine's own mcp.json (no approval needed: it is the user's
 // own choice). "project" is .mcp.json in the working directory, which a
 // repository can ship, so the file is approved only when the user passes
-// --approve. "local" is kept for Claude Code's spelling and means the same as
+// --approve. "local" is accepted as an alias and means the same as
 // user here, since teveus has no per-project private file.
 
 // MCPAddOptions is one `mcp add` invocation.
@@ -129,13 +129,10 @@ func MCPSetEnabled(name string, on bool, cwd, configDir string) error {
 	if err != nil {
 		return fmt.Errorf("no server named %s", name)
 	}
-	c, ok := cfgs[name]
-	if !ok {
+	if _, ok := cfgs[name]; !ok {
 		return fmt.Errorf("no server named %s", name)
 	}
-	c.Disabled = !on
-	cfgs[name] = c
-	return writeMCPFile(path, cfgs)
+	return setProjectDisabled(configDir, cwd, name, !on)
 }
 
 // MCPRemove deletes a server from the file its scope names.
@@ -170,13 +167,31 @@ func MCPRemove(name, scope, cwd, configDir string) error {
 // project's, what it runs, and whether the project's file is approved.
 func MCPList(cwd, configDir string) []MCPEntry {
 	var out []MCPEntry
+	userNames := map[string]bool{}
 	if cfgs, err := UserMCPConfig(configDir); err == nil {
+		for name := range cfgs {
+			userNames[name] = true
+		}
 		out = append(out, mcpEntries(cfgs, "user", true)...)
 	}
-	cfgs, raw, err := readMCPFile(filepath.Join(cwd, ".mcp.json"))
-	if err == nil {
+	if cfgs, raw, err := readMCPFile(filepath.Join(cwd, ".mcp.json")); err == nil {
 		m := newMCPManager(cwd, configDir)
-		out = append(out, mcpEntries(cfgs, "project", m.trusted(raw))...)
+		localDisabled := loadProjectDisabled(configDir, cwd)
+		entries := mcpEntries(cfgs, "project", m.trusted(raw))
+		for i := range entries {
+			if userNames[entries[i].Name] {
+				entries[i].Name = ""
+				continue
+			}
+			if localDisabled[entries[i].Name] {
+				entries[i].Disabled = true
+			}
+		}
+		for _, e := range entries {
+			if e.Name != "" {
+				out = append(out, e)
+			}
+		}
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Name != out[j].Name {

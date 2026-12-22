@@ -220,7 +220,7 @@ func csiLetterKey(s string) (tea.KeyMsg, bool) {
 	return tea.KeyMsg{Type: typ, Alt: alt}, true
 }
 
-// Long pastes collapse to a placeholder in the input, like Claude Code; the
+// Long pastes collapse to a placeholder in the input; the
 // text goes back in when the message is sent.
 const (
 	pasteMaxLines = 4

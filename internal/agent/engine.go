@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 type Options struct {
@@ -22,24 +22,11 @@ type Options struct {
 	Model string // "provider/model-id"
 	Mode  string // permission mode
 	Store *Store
-	Style string // answer-style instructions (the concise saver)
 
 	SessionDir string // where conversations are saved; empty disables
 	Resume     string // session ID to continue
 	ConfigDir  string // teveus's settings: MCP servers, permission rules
 	Effort     string // reasoning effort ("" = the model's default)
-
-	// SubagentModel ("provider/model-id") runs Task research subagents; empty
-	// means the same model as the conversation.
-	SubagentModel string
-
-	// Attribution lets the model credit itself in commits and pull requests
-	// (Co-Authored-By, "Generated with…"). Off by default: commits are the user's.
-	Attribution bool
-
-	// LeanTools omits rarely-used built-in tool schemas (NotebookEdit,
-	// TodoWrite, WebFetch, BashOutput, KillShell) to save input tokens.
-	LeanTools bool
 }
 
 const (
@@ -52,7 +39,7 @@ type permReply struct {
 	reason        string
 }
 
-// Engine is a claude.Backend backed by direct provider API calls.
+// Engine is a backend.Backend backed by direct provider API calls.
 type Engine struct {
 	opts  Options
 	box   *Toolbox
@@ -61,7 +48,7 @@ type Engine struct {
 	hooks *hooks
 
 	evMu    sync.RWMutex
-	events  chan claude.Event
+	events  chan backend.Event
 	evClose bool
 
 	queue chan userTurn
@@ -82,11 +69,9 @@ type Engine struct {
 	ctxLen   map[string]int      // context window by "provider/model", when known
 	efforts  map[string][]string // reasoning levels the model takes, when known
 	stopTurn bool
-	seen     map[string]readSig // files the main conversation read and is still holding
 
 	cur           *checkpoint   // edits of the running turn
 	checkpoints   []*checkpoint // one per finished turn, for /undo
-	usageAt       time.Time     // when plan usage was last fetched
 	inject        []Message     // said while a turn runs: added at its next step
 	effortCap     *effortCaps   // per-model ceiling learned from refusals
 	effortDropped bool          // a level was lowered for this model; say so once
@@ -94,7 +79,7 @@ type Engine struct {
 	customLoaded  bool
 }
 
-var _ claude.Backend = (*Engine)(nil)
+var _ backend.Backend = (*Engine)(nil)
 
 func Start(opts Options) (*Engine, error) {
 	id := make([]byte, 6)
@@ -105,7 +90,7 @@ func Start(opts Options) (*Engine, error) {
 		mcp:       newMCPManager(opts.Cwd, opts.ConfigDir),
 		perm:      newPermissions(opts.ConfigDir, opts.Cwd),
 		hooks:     newHooks(opts.ConfigDir, opts.Cwd),
-		events:    make(chan claude.Event, 512),
+		events:    make(chan backend.Event, 512),
 		queue:     make(chan userTurn, 32),
 		ready:     make(chan struct{}),
 		model:     opts.Model,
@@ -116,7 +101,6 @@ func Start(opts Options) (*Engine, error) {
 		creds:     map[string]Credential{},
 		ctxLen:    map[string]int{},
 		efforts:   map[string][]string{},
-		seen:      map[string]readSig{},
 		effortCap: loadEffortCaps(opts.ConfigDir),
 	}
 	if opts.Resume != "" {
@@ -151,7 +135,6 @@ func (e *Engine) Undo() ([]string, error) {
 	if cp.historyLen <= len(e.history) {
 		e.history = e.history[:cp.historyLen]
 	}
-	e.seen = map[string]readSig{}
 	e.saveLocked()
 	return restored, err
 }
@@ -380,7 +363,6 @@ func (e *Engine) rewindLocked(index int) {
 	n := min(max(e.checkpoints[index].historyLen, 0), len(e.history))
 	e.history = e.history[:n]
 	e.checkpoints = e.checkpoints[:index]
-	e.seen = map[string]readSig{}
 	e.saveLocked()
 }
 
@@ -399,9 +381,9 @@ func (e *Engine) saveLocked() {
 		Title: sessionTitle(e.history), Updated: time.Now(), History: e.history})
 }
 
-func (e *Engine) Events() <-chan claude.Event { return e.events }
+func (e *Engine) Events() <-chan backend.Event { return e.events }
 
-func (e *Engine) emit(ev claude.Event) {
+func (e *Engine) emit(ev backend.Event) {
 	e.evMu.RLock()
 	defer e.evMu.RUnlock()
 	if !e.evClose {
@@ -447,13 +429,6 @@ func (e *Engine) customLocked() []customCmd {
 	return e.customCmds
 }
 
-// SetAttribution changes whether commits may credit the AI, from the next request on.
-func (e *Engine) SetAttribution(on bool) {
-	e.mu.Lock()
-	e.opts.Attribution = on
-	e.mu.Unlock()
-}
-
 // SetEffort changes the reasoning effort from the next request on.
 func (e *Engine) SetEffort(effort string) {
 	e.mu.Lock()
@@ -461,34 +436,9 @@ func (e *Engine) SetEffort(effort string) {
 	e.mu.Unlock()
 }
 
-// SetSubagentModel picks the model research subagents run on ("" = the main one).
-func (e *Engine) SetSubagentModel(model string) {
-	e.mu.Lock()
-	e.opts.SubagentModel = model
-	e.mu.Unlock()
-}
-
-// SetStyle changes the answer-style instructions from the next request on.
-func (e *Engine) SetStyle(style string) {
-	e.mu.Lock()
-	e.opts.Style = style
-	e.mu.Unlock()
-}
-
-func (e *Engine) SetLeanTools(on bool) {
-	e.mu.Lock()
-	e.opts.LeanTools = on
-	e.mu.Unlock()
-}
-
-// loadProviders loads credentials and every connected provider's model list.
-func (e *Engine) loadProviders() {
-	type result struct {
-		p      Provider
-		models []Model
-	}
-	var wg sync.WaitGroup
-	results := make(chan result, len(Providers))
+// connectedProviders records credentials for every provider that has one.
+func (e *Engine) connectedProviders() []providerConn {
+	var conns []providerConn
 	for _, p := range Providers {
 		cred, src, _ := e.opts.Store.Lookup(p)
 		if src == FromNone || (p.Custom && cred.BaseURL == "") {
@@ -500,31 +450,76 @@ func (e *Engine) loadProviders() {
 		e.mu.Lock()
 		e.creds[p.ID] = cred
 		e.mu.Unlock()
+		conns = append(conns, providerConn{p: p, cred: cred})
+	}
+	return conns
+}
+
+type providerConn struct {
+	p    Provider
+	cred Credential
+}
+
+// fetchModels asks every connected provider for its model list, concurrently.
+func (e *Engine) fetchModels(conns []providerConn) map[string][]Model {
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	out := map[string][]Model{}
+	for _, c := range conns {
 		wg.Add(1)
-		go func(p Provider, cred Credential) {
+		go func(c providerConn) {
 			defer wg.Done()
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			defer cancel()
-			ms, err := NewClient(p, cred).Models(ctx)
-			if err == nil {
-				results <- result{p, ms}
+			ms, err := NewClient(c.p, c.cred).Models(ctx)
+			if err != nil {
+				return
 			}
-		}(p, cred)
+			mu.Lock()
+			out[c.p.ID] = ms
+			mu.Unlock()
+		}(c)
 	}
 	wg.Wait()
-	close(results)
+	return out
+}
 
-	var models []claude.ModelInfo
+func cachedFor(conns []providerConn, cache map[string]cachedProviderModels) map[string][]Model {
+	out := map[string][]Model{}
+	for _, c := range conns {
+		if entry, ok := cache[modelCacheKey(c.p, c.cred)]; ok && len(entry.Models) > 0 {
+			out[c.p.ID] = entry.Models
+		}
+	}
+	return out
+}
+
+func mergeModelCache(conns []providerConn, cache map[string]cachedProviderModels, fetched map[string][]Model) map[string]cachedProviderModels {
+	if cache == nil {
+		cache = map[string]cachedProviderModels{}
+	}
+	for _, c := range conns {
+		if ms, ok := fetched[c.p.ID]; ok && len(ms) > 0 {
+			cache[modelCacheKey(c.p, c.cred)] = cachedProviderModels{Models: ms}
+		}
+	}
+	return cache
+}
+
+// publishModels updates context/effort metadata, sorts the picker list and
+// emits Ready (and Init the first time).
+func (e *Engine) publishModels(conns []providerConn, fetched map[string][]Model, init bool) {
+	var models []backend.ModelInfo
 	ctxLen := map[string]int{}
 	efforts := map[string][]string{}
-	for r := range results {
-		for _, m := range r.models {
-			models = append(models, modelInfo(r.p, m))
+	for _, c := range conns {
+		for _, m := range fetched[c.p.ID] {
+			models = append(models, modelInfo(c.p, m))
 			if m.Context > 0 {
-				ctxLen[r.p.ID+"/"+m.ID] = m.Context
+				ctxLen[c.p.ID+"/"+m.ID] = m.Context
 			}
 			if len(m.Efforts) > 0 {
-				efforts[r.p.ID+"/"+m.ID] = m.Efforts
+				efforts[c.p.ID+"/"+m.ID] = m.Efforts
 			}
 		}
 	}
@@ -545,28 +540,53 @@ func (e *Engine) loadProviders() {
 		}
 		return strings.ToLower(gi) < strings.ToLower(gj)
 	})
-
 	e.mu.Lock()
 	model, mode := e.model, e.mode
 	e.mu.Unlock()
-	e.emit(claude.Ready{
+	e.emit(backend.Ready{
 		PermissionMode: mode,
 		Models:         models,
-		Commands:       append([]claude.Command{{Name: "compact", Description: "Summarise the conversation to free context"}}, customCommands(loadCustom(e.opts.Cwd, e.opts.ConfigDir))...),
+		Commands:       append([]backend.Command{{Name: "compact", Description: "Summarise the conversation to free context"}}, customCommands(loadCustom(e.opts.Cwd, e.opts.ConfigDir))...),
 	})
-	e.emit(claude.Init{SessionID: e.session, Model: model, Cwd: e.opts.Cwd, PermissionMode: mode})
-	go e.refreshUsage(true)
+	if init {
+		e.emit(backend.Init{SessionID: e.session, Model: model, Cwd: e.opts.Cwd, PermissionMode: mode})
+	}
+}
+
+// refreshModels fetches fresh lists in the background and publishes them.
+func (e *Engine) refreshModels(conns []providerConn, cache map[string]cachedProviderModels) {
+	fresh := e.fetchModels(conns)
+	cache = mergeModelCache(conns, cache, fresh)
+	saveModelCache(e.opts.ConfigDir, cache)
+	e.publishModels(conns, cachedFor(conns, cache), false)
+}
+
+// loadProviders loads credentials and model lists. A saved model cache is
+// shown immediately and refreshed in the background, so startup does not
+// wait on every connected provider's network request.
+func (e *Engine) loadProviders() {
+	conns := e.connectedProviders()
+	cache := loadModelCache(e.opts.ConfigDir)
+	if cached := cachedFor(conns, cache); len(cached) > 0 {
+		e.publishModels(conns, cached, true)
+		go e.refreshModels(conns, cache)
+		return
+	}
+	fresh := e.fetchModels(conns)
+	cache = mergeModelCache(conns, cache, fresh)
+	saveModelCache(e.opts.ConfigDir, cache)
+	e.publishModels(conns, fresh, true)
 }
 
 // userTurn is a queued user message.
 type userTurn struct {
 	text   string
-	images []claude.Image
+	images []backend.Image
 }
 
 func (e *Engine) Send(text string) error { return e.SendImages(text, nil) }
 
-func (e *Engine) SendImages(text string, images []claude.Image) error {
+func (e *Engine) SendImages(text string, images []backend.Image) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.closed {
@@ -619,7 +639,7 @@ func (e *Engine) takeInjected(conv conversation) bool {
 	e.mu.Unlock()
 	for _, m := range pending {
 		conv.add(m)
-		e.emit(claude.UserMessage{Text: m.Text})
+		e.emit(backend.UserMessage{Text: m.Text})
 	}
 	return true
 }
@@ -638,7 +658,7 @@ func (e *Engine) SetPermissionMode(mode string) error {
 	e.mu.Lock()
 	e.mode = mode
 	e.mu.Unlock()
-	go e.emit(claude.Status{PermissionMode: mode})
+	go e.emit(backend.Status{PermissionMode: mode})
 	return nil
 }
 
@@ -646,15 +666,14 @@ func (e *Engine) SetModel(model string) error {
 	e.mu.Lock()
 	e.model = model
 	e.mu.Unlock()
-	go e.refreshUsage(true)
 	return nil
 }
 
-func (e *Engine) Allow(req *claude.PermissionRequest, always bool) error {
+func (e *Engine) Allow(req *backend.PermissionRequest, always bool) error {
 	return e.reply(req.RequestID, permReply{allow: true, always: always})
 }
 
-func (e *Engine) Deny(req *claude.PermissionRequest, reason string) error {
+func (e *Engine) Deny(req *backend.PermissionRequest, reason string) error {
 	return e.reply(req.RequestID, permReply{reason: reason})
 }
 
@@ -684,7 +703,7 @@ func (e *Engine) Close() {
 	e.box.closeJobs()
 	go e.mcp.close()
 	go func() {
-		e.emit(claude.Exited{Requested: true})
+		e.emit(backend.Exited{Requested: true})
 		e.evMu.Lock()
 		e.evClose = true
 		close(e.events)
@@ -755,45 +774,10 @@ func (e *Engine) watchEffort(c Client) {
 	}
 }
 
-// refreshUsage asks the plan behind the current model how much of its
-// allowance is used, for providers that report it (OpenCode Go). force skips
-// the throttle; otherwise it asks at most once a minute.
-func (e *Engine) refreshUsage(force bool) {
-	e.mu.Lock()
-	model, last := e.model, e.usageAt
-	e.mu.Unlock()
-	if !force && time.Since(last) < time.Minute {
-		return
-	}
-	pid, _, _ := strings.Cut(model, "/")
-	p, ok := ProviderByID(pid)
-	if !ok || p.ID != "opencode" {
-		return
-	}
-	cred, has := e.credentialFor(pid, p)
-	if !has {
-		return
-	}
-	e.mu.Lock()
-	e.usageAt = time.Now()
-	e.mu.Unlock()
-	base := p.BaseURL
-	if cred.BaseURL != "" {
-		base = cred.BaseURL
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
-	rl, err := openCodeUsage(ctx, base, cred.Key)
-	if err != nil || rl == nil {
-		return
-	}
-	e.emit(*rl)
-}
-
-func (e *Engine) turn(text string, images []claude.Image) {
+func (e *Engine) turn(text string, images []backend.Image) {
 	ctx, cancel := context.WithCancel(context.Background())
 	ctx = withRetryNotice(ctx, func(wait time.Duration, why string) {
-		e.emit(claude.Status{Status: fmt.Sprintf("retrying in %ds (%s)", int(wait.Round(time.Second).Seconds()), why)})
+		e.emit(backend.Status{Status: fmt.Sprintf("retrying in %ds (%s)", int(wait.Round(time.Second).Seconds()), why)})
 	})
 	e.mu.Lock()
 	e.cancel, e.stopTurn = cancel, false
@@ -808,7 +792,7 @@ func (e *Engine) turn(text string, images []claude.Image) {
 
 	client, modelID, err := e.client()
 	if err != nil {
-		e.emit(claude.Result{Subtype: "error", IsError: true, Text: err.Error()})
+		e.emit(backend.Result{Subtype: "error", IsError: true, Text: err.Error()})
 		return
 	}
 	if strings.TrimSpace(text) == "/compact" {
@@ -840,9 +824,9 @@ func (e *Engine) turn(text string, images []claude.Image) {
 	cost := e.cost
 	e.mu.Unlock()
 	// Errors report what the turn used too: steps before the failure were paid for.
-	res := claude.Result{Subtype: "success", NumTurns: steps, CostUSD: cost,
+	res := backend.Result{Subtype: "success", NumTurns: steps, CostUSD: cost,
 		DurationMS: time.Since(start).Milliseconds(),
-		Usage: claude.Usage{InputTokens: total.Input, OutputTokens: total.Output,
+		Usage: backend.Usage{InputTokens: total.Input, OutputTokens: total.Output,
 			CacheReadInputTokens: total.CacheRead, CacheCreationInputTokens: total.CacheWrite}}
 	switch {
 	case err != nil && ctx.Err() != nil:
@@ -851,7 +835,6 @@ func (e *Engine) turn(text string, images []claude.Image) {
 		res.Subtype, res.IsError, res.Text = "error", true, err.Error()
 	}
 	e.emit(res)
-	go e.refreshUsage(false)
 }
 
 // conversation is the history a loop reads and extends: the main one, or a
@@ -860,9 +843,12 @@ type conversation interface {
 	system() string
 	messages() []Message
 	add(Message)
+	toolbox() *Toolbox
 }
 
 type mainConv struct{ e *Engine }
+
+func (c mainConv) toolbox() *Toolbox { return c.e.box }
 
 func (c mainConv) system() string {
 	c.e.mu.Lock()
@@ -895,6 +881,7 @@ func (e *Engine) loop(ctx context.Context, client Client, modelID string, conv c
 	lastContext := 0
 	compacted := false
 	emptyReplies := 0
+	box := conv.toolbox()
 	for steps < limit {
 		steps++
 		// Anything said while this turn was running joins it here, between
@@ -905,23 +892,16 @@ func (e *Engine) loop(ctx context.Context, client Client, modelID string, conv c
 		// The main conversation compacts itself before it outgrows the
 		// model's context, and once more if the API says it already has.
 		if window := e.contextLimit(); parent == "" && window > 0 && float64(lastContext) > autoCompactAt*float64(window) && !compacted {
-			// Dropping old tool output may be enough, and costs no summary.
-			lastContext -= e.pruneResults(true) / 4
-			if float64(lastContext) > autoCompactAt*float64(window) {
-				if err := e.autoCompact(ctx, client, modelID, steps > 1, lastContext); err != nil {
-					return steps, total, err
-				}
-				compacted = true
+			if err := e.autoCompact(ctx, client, modelID, steps > 1, lastContext); err != nil {
+				return steps, total, err
 			}
-		}
-		if parent == "" {
-			e.pruneResults(false)
+			compacted = true
 		}
 		// The engine clamps to what this model can do, so the clients just
 		// send what they are given and nothing is lowered in secret.
 		effort, effortWhy := e.effortFor(modelID)
 		e.sayEffortOnce(effortWhy)
-		req := Request{Model: modelID, System: conv.system(), Messages: withoutPruned(conv.messages()),
+		req := Request{Model: modelID, System: conv.system(), Messages: conv.messages(),
 			Tools: defsOf(toolset), Effort: effort, SessionID: e.sessionHeaderID()}
 
 		streaming := false
@@ -930,13 +910,13 @@ func (e *Engine) loop(ctx context.Context, client Client, modelID string, conv c
 			case c.Text != "" && parent == "":
 				if !streaming {
 					streaming = true
-					e.emit(claude.BlockStart{Kind: "text"})
+					e.emit(backend.BlockStart{Kind: "text"})
 				}
-				e.emit(claude.TextDelta{Text: c.Text})
+				e.emit(backend.TextDelta{Text: c.Text})
 			case c.Thinking && parent == "":
-				e.emit(claude.BlockStart{Kind: "thinking"})
+				e.emit(backend.BlockStart{Kind: "thinking"})
 			case c.ToolStart != nil:
-				e.emit(claude.BlockStart{Kind: "tool_use", ToolName: c.ToolStart.Name})
+				e.emit(backend.BlockStart{Kind: "tool_use", ToolName: c.ToolStart.Name})
 			}
 		}
 		resp, err := client.Stream(ctx, req, stream)
@@ -963,14 +943,14 @@ func (e *Engine) loop(ctx context.Context, client Client, modelID string, conv c
 		e.recordUsage(modelID, resp.Usage, parent != "")
 		conv.add(Message{Role: "assistant", Text: resp.Text, ToolCalls: resp.ToolCalls, Reasoning: resp.Reasoning})
 
-		var blocks []claude.ContentBlock
+		var blocks []backend.ContentBlock
 		if strings.TrimSpace(resp.Text) != "" {
-			blocks = append(blocks, claude.ContentBlock{Type: "text", Text: resp.Text})
+			blocks = append(blocks, backend.ContentBlock{Type: "text", Text: resp.Text})
 		}
 		for _, tc := range resp.ToolCalls {
-			blocks = append(blocks, claude.ContentBlock{Type: "tool_use", ID: tc.ID, Name: tc.Name, Input: tc.Input})
+			blocks = append(blocks, backend.ContentBlock{Type: "tool_use", ID: tc.ID, Name: tc.Name, Input: tc.Input})
 		}
-		e.emit(claude.AssistantMessage{Parent: parent, Blocks: blocks, Usage: &claude.Usage{
+		e.emit(backend.AssistantMessage{Parent: parent, Blocks: blocks, Usage: &backend.Usage{
 			InputTokens: resp.Usage.Input, OutputTokens: resp.Usage.Output,
 			CacheReadInputTokens: resp.Usage.CacheRead, CacheCreationInputTokens: resp.Usage.CacheWrite,
 		}})
@@ -1012,12 +992,12 @@ func (e *Engine) loop(ctx context.Context, client Client, modelID string, conv c
 				results = append(results, toolResult{"Not run: your reply reached the output limit, so this call may be incomplete. Send it again, splitting large content (like a big file) into several smaller Write/Edit calls.", true})
 			}
 		} else {
-			results = e.runTools(ctx, resp.ToolCalls, toolset, parent)
+			results = e.runTools(ctx, resp.ToolCalls, toolset, parent, box)
 		}
 		for i, tc := range resp.ToolCalls {
 			r := results[i]
 			content, _ := json.Marshal(r.out)
-			e.emit(claude.ToolResults{Parent: parent, Results: []claude.ContentBlock{{Type: "tool_result", ToolUseID: tc.ID, Content: content, IsError: r.isErr}}})
+			e.emit(backend.ToolResults{Parent: parent, Results: []backend.ContentBlock{{Type: "tool_result", ToolUseID: tc.ID, Content: content, IsError: r.isErr}}})
 			conv.add(Message{Role: "tool", ToolCallID: tc.ID, Result: r.out, IsError: r.isErr})
 		}
 		if ctx.Err() != nil {
@@ -1041,7 +1021,7 @@ type toolResult struct {
 // runTools runs one step's tool calls. Read-only calls with no prompt to
 // show (reads, searches, subagents) run in parallel; anything else runs in
 // order, so permission prompts come one at a time.
-func (e *Engine) runTools(ctx context.Context, calls []ToolCall, toolset []tool, parent string) []toolResult {
+func (e *Engine) runTools(ctx context.Context, calls []ToolCall, toolset []tool, parent string, box *Toolbox) []toolResult {
 	results := make([]toolResult, len(calls))
 	parallel := len(calls) > 1
 	for _, tc := range calls {
@@ -1051,7 +1031,7 @@ func (e *Engine) runTools(ctx context.Context, calls []ToolCall, toolset []tool,
 	}
 	if !parallel {
 		for i, tc := range calls {
-			out, isErr := e.runTool(ctx, tc, toolset, parent)
+			out, isErr := e.runTool(ctx, tc, toolset, parent, box)
 			results[i] = toolResult{out, isErr}
 		}
 		return results
@@ -1061,7 +1041,7 @@ func (e *Engine) runTools(ctx context.Context, calls []ToolCall, toolset []tool,
 		wg.Add(1)
 		go func(i int, tc ToolCall) {
 			defer wg.Done()
-			out, isErr := e.runTool(ctx, tc, toolset, parent)
+			out, isErr := e.runTool(ctx, tc, toolset, parent, box)
 			results[i] = toolResult{out, isErr}
 		}(i, tc)
 	}
@@ -1071,7 +1051,7 @@ func (e *Engine) runTools(ctx context.Context, calls []ToolCall, toolset []tool,
 
 // runTool applies the permission mode, asks the user when needed and runs
 // the tool. Every call gets a result so the history stays valid.
-func (e *Engine) runTool(ctx context.Context, tc ToolCall, toolset []tool, parent string) (string, bool) {
+func (e *Engine) runTool(ctx context.Context, tc ToolCall, toolset []tool, parent string, box *Toolbox) (string, bool) {
 	if ctx.Err() != nil {
 		return "Interrupted by the user.", true
 	}
@@ -1145,36 +1125,25 @@ func (e *Engine) runTool(ctx context.Context, tc ToolCall, toolset []tool, paren
 	if t.access == editsFiles {
 		e.mu.Lock()
 		if e.cur != nil {
-			e.cur.remember(e.box.abs(editPath(in)))
+			e.cur.remember(box.abs(editPath(in)))
 		}
 		e.mu.Unlock()
 	}
 	var out string
 	var err error
-	// Only the main conversation is told a file is unchanged: a subagent's
-	// reads never reach it.
-	readPath, sig, track := "", readSig{}, false
-	if t.def.Name == "Read" && parent == "" {
-		if readPath, sig, track = e.readSignature(in); track && e.unchangedRead(readPath, sig) {
-			return unchangedNote, false
-		}
-	}
 	if t.run == nil && t.def.Name == "Task" {
 		out, err = e.runTask(ctx, tc.ID, in)
 	} else {
 		toolCtx := ctx
 		if t.def.Name == "Bash" && parent == "" {
 			toolCtx = withToolProgress(ctx, func(live string) {
-				e.emit(claude.ToolProgress{ToolUseID: tc.ID, Output: live})
+				e.emit(backend.ToolProgress{ToolUseID: tc.ID, Output: live})
 			})
 		}
-		out, err = t.run(toolCtx, e.box, in)
+		out, err = t.run(toolCtx, box, in)
 	}
 	if err != nil {
 		return err.Error(), true
-	}
-	if track {
-		e.noteRead(readPath, sig)
 	}
 	if h := e.hooks.run(ctx, "PostToolUse", t.def.Name, session, in, out); h.out != "" {
 		out += "\n\nPostToolUse hook reported:\n" + h.out
@@ -1205,7 +1174,7 @@ func (e *Engine) ask(ctx context.Context, t tool, tc ToolCall) permReply {
 	case rule != "":
 		suggestions = json.RawMessage(`["rule"]`)
 	}
-	e.emit(&claude.PermissionRequest{
+	e.emit(&backend.PermissionRequest{
 		RequestID: id, ToolName: t.def.Name, ToolUseID: tc.ID, Input: tc.Input,
 		Description: desc, Suggestions: suggestions, AlwaysLabel: label,
 	})
@@ -1239,17 +1208,17 @@ func (e *Engine) compact(ctx context.Context, client Client, modelID string, sta
 	empty := len(e.history) == 0
 	e.mu.Unlock()
 	if empty {
-		e.emit(claude.AssistantMessage{Blocks: []claude.ContentBlock{{Type: "text", Text: "Nothing to compact yet."}}})
-		e.emit(claude.Result{Subtype: "success"})
+		e.emit(backend.AssistantMessage{Blocks: []backend.ContentBlock{{Type: "text", Text: "Nothing to compact yet."}}})
+		e.emit(backend.Result{Subtype: "success"})
 		return
 	}
 	summary, err := e.compactHistory(ctx, client, modelID, false, false)
 	if err != nil {
-		e.emit(claude.Result{Subtype: "error", IsError: true, Text: "compact failed: " + err.Error()})
+		e.emit(backend.Result{Subtype: "error", IsError: true, Text: "compact failed: " + err.Error()})
 		return
 	}
-	e.emit(claude.AssistantMessage{Blocks: []claude.ContentBlock{{Type: "text", Text: "Conversation compacted.\n\n" + summary}}})
-	e.emit(claude.Result{Subtype: "success", DurationMS: time.Since(start).Milliseconds()})
+	e.emit(backend.AssistantMessage{Blocks: []backend.ContentBlock{{Type: "text", Text: "Conversation compacted.\n\n" + summary}}})
+	e.emit(backend.Result{Subtype: "success", DurationMS: time.Since(start).Milliseconds()})
 }
 
 // compactHistory summarises the conversation and makes the summary the new
@@ -1257,14 +1226,14 @@ func (e *Engine) compact(ctx context.Context, client Client, modelID string, sta
 // that hasn't started yet); midTurn adds a nudge to carry on with the task.
 func (e *Engine) compactHistory(ctx context.Context, client Client, modelID string, keepLast, midTurn bool) (string, error) {
 	e.mu.Lock()
-	hist := withoutPruned(e.history)
+	hist := append([]Message(nil), e.history...)
 	e.mu.Unlock()
 	var kept []Message
 	if n := len(hist); keepLast && n > 0 && hist[n-1].Role == "user" {
 		hist, kept = hist[:n-1], append([]Message(nil), hist[n-1])
 	}
-	hist = append(hist, Message{Role: "user", Text: "Summarise this conversation so work can continue from the summary alone: the goal, key decisions, files changed or inspected, current state, and next steps. Be concise and specific."})
-	resp, err := client.Stream(ctx, Request{Model: modelID, System: "You write precise handover summaries of coding sessions.",
+	hist = append(hist, Message{Role: "user", Text: "Summarise this conversation so work can continue from the summary alone. Keep exact facts: file paths and line numbers, commands run and their exact results, test/build outcomes, error messages, decisions and why, constraints, current state, and next steps. Do not invent details; mark anything uncertain. Be concise but do not drop facts needed to continue."})
+	resp, err := client.Stream(ctx, Request{Model: modelID, System: "You write precise handover summaries of coding sessions. Preserve exact paths, commands, outputs, decisions and uncertainties; never invent details.",
 		Messages: hist, SessionID: e.sessionHeaderID()}, func(Chunk) {})
 	if err != nil {
 		return "", err
@@ -1277,10 +1246,7 @@ func (e *Engine) compactHistory(ctx context.Context, client Client, modelID stri
 	next = append(next, kept...)
 	e.mu.Lock()
 	e.history = next
-	e.seen = map[string]readSig{}
 	e.cost += resp.Usage.Cost
-	// Undo can't bring back what was summarised: keep file restores only.
-	e.checkpoints = nil
 	if e.cur != nil {
 		e.cur.historyLen = len(next) - len(kept)
 	}
@@ -1292,12 +1258,12 @@ func (e *Engine) compactHistory(ctx context.Context, client Client, modelID stri
 
 // autoCompact compacts the main conversation mid-task and tells the UI.
 func (e *Engine) autoCompact(ctx context.Context, client Client, modelID string, midTurn bool, pre int) error {
-	e.emit(claude.Status{Status: "compacting"})
+	e.emit(backend.Status{Status: "compacting"})
 	if _, err := e.compactHistory(ctx, client, modelID, !midTurn, midTurn); err != nil {
 		return fmt.Errorf("the conversation is too long and compacting it failed: %w", err)
 	}
-	e.emit(claude.Status{})
-	e.emit(claude.Compacted{Auto: true, PreTokens: pre})
+	e.emit(backend.Status{})
+	e.emit(backend.Compacted{Auto: true, PreTokens: pre})
 	return nil
 }
 
@@ -1309,7 +1275,7 @@ func (e *Engine) contextLimit() int {
 }
 
 // autoCompactAt is the share of the context window that triggers compaction.
-const autoCompactAt = 0.85
+const autoCompactAt = 0.92
 
 // overflowError reports whether an API error says the prompt was too long.
 func overflowError(err error) bool {
@@ -1324,8 +1290,8 @@ func overflowError(err error) bool {
 
 // modelInfo shapes a model for the picker: a short name, the full name, a
 // group (provider, and maker for routers) and context/price metadata.
-func modelInfo(p Provider, m Model) claude.ModelInfo {
-	info := claude.ModelInfo{Value: p.ID + "/" + m.ID, DisplayName: m.ID, Group: p.Name, Reasoning: m.Efforts}
+func modelInfo(p Provider, m Model) backend.ModelInfo {
+	info := backend.ModelInfo{Value: p.ID + "/" + m.ID, DisplayName: m.ID, Group: p.Name, Reasoning: m.Efforts}
 	name := m.Name
 	if vendor, short, ok := strings.Cut(m.ID, "/"); ok {
 		// Routers name models "vendor/model": group by vendor.

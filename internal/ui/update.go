@@ -81,8 +81,7 @@ func newer(a, b string) bool {
 
 // startupUpdateCheck runs the daily check, if it is due and allowed.
 func (m *Model) startupUpdateCheck() tea.Cmd {
-	// Not before first-run setup is done: its questions come first.
-	if m.settings.NoUpdateCheck || m.cfg.Headless || !releaseVersion(m.cfg.Version) || !m.settings.Onboarded {
+	if m.settings.NoUpdateCheck || m.cfg.Headless || !releaseVersion(m.cfg.Version) {
 		return nil
 	}
 	if last := time.Unix(m.settings.UpdateCheckedAt, 0); time.Since(last) < updateCheckEvery {
@@ -306,7 +305,6 @@ func (m *Model) handleUpdateDone(msg updateDoneMsg) tea.Cmd {
 	}
 	m.updated = msg.version
 	m.closeAllSessions()
-	m.stopPhone()
 	m.setKittyKeys(false)
 	return tea.Quit
 }

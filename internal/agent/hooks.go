@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// Hooks run the user's own commands around tool calls, in Claude Code's
+// Hooks run the user's own commands around tool calls, using a compatible
 // format. They live in <config>/hooks.json, globally and per project, never
 // in the repository: a repository must not be able to make teveus run
 // commands on its own.

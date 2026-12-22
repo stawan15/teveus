@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// Tools use Claude Code's names and input shapes so the transcript renderer
+// Tools use familiar names and input shapes so the transcript renderer
 // (diffs, todo lists, command previews) works the same for every engine.
 
 type access int
@@ -115,9 +115,10 @@ var tools = []tool{
 	{access: runsCommands, def: ToolDef{Name: "Bash",
 		Description: "Run a shell command in the project directory and return its output. Use for builds, tests, git and other CLI tools.",
 		Schema: obj(map[string]any{
-			"command":     prop("string", "The command to run"),
-			"description": prop("string", "Five-word summary of what it does"),
-			"timeout":     prop("integer", "Timeout in milliseconds (default 120000, max 600000)"),
+			"command":           prop("string", "The command to run"),
+			"description":       prop("string", "Five-word summary of what it does"),
+			"timeout":           prop("integer", "Timeout in milliseconds (default 120000, max 600000)"),
+			"run_in_background": prop("boolean", "Start the command in the background and return its id; use BashOutput to read its output and KillShell to stop it"),
 		}, "command")}, run: runBash},
 	{access: readOnly, def: ToolDef{Name: "Grep",
 		Description: "Search file contents with a regular expression. Returns path:line: text.",
@@ -143,6 +144,16 @@ var tools = []tool{
 		}, "todos")}, run: func(context.Context, *Toolbox, map[string]any) (string, error) {
 		return "Todo list updated.", nil
 	}},
+	{access: readOnly, def: ToolDef{Name: "BashOutput",
+		Description: "Read new output and status of a background command started by Bash with run_in_background.",
+		Schema: obj(map[string]any{
+			"bash_id": prop("string", "The background command id returned by Bash"),
+		}, "bash_id")}, run: runBashOutput},
+	{access: runsCommands, def: ToolDef{Name: "KillShell",
+		Description: "Stop a background command started by Bash with run_in_background.",
+		Schema: obj(map[string]any{
+			"shell_id": prop("string", "The background command id returned by Bash"),
+		}, "shell_id")}, run: runKillShell},
 }
 
 var webFetchTool = tool{access: network, def: ToolDef{Name: "WebFetch",

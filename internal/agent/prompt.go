@@ -41,12 +41,6 @@ func (e *Engine) systemPrompt() string {
 	if e.mode == "plan" {
 		sb.WriteString(planPrompt + "\n")
 	}
-	if !e.opts.Attribution {
-		sb.WriteString("\n# Git\n- Write commit messages and pull request descriptions as the user's own work: no Co-Authored-By trailers, no \"Generated with…\" lines, no mention of being an AI, unless the user asks for it.\n")
-	}
-	if e.opts.Style != "" {
-		sb.WriteString("\n# Communication\n" + e.opts.Style + "\n")
-	}
 	sb.WriteString(skillsPrompt(e.customLocked()))
 	if ins := projectInstructions(e.opts.Cwd); ins != "" {
 		sb.WriteString("\n# Project instructions (from the repository; follow them)\n" + ins + "\n")
@@ -54,12 +48,12 @@ func (e *Engine) systemPrompt() string {
 	return sb.String()
 }
 
-// projectInstructions reads AGENTS.md / CLAUDE.md from the working directory
+// projectInstructions reads AGENTS.md from the working directory
 // up to the repository root, nearest last so it takes precedence.
 func projectInstructions(cwd string) string {
 	var found []string
 	for dir := cwd; ; dir = filepath.Dir(dir) {
-		for _, name := range []string{"AGENTS.md", "CLAUDE.md"} {
+		for _, name := range []string{"AGENTS.md"} {
 			if b, err := os.ReadFile(filepath.Join(dir, name)); err == nil {
 				found = append([]string{"## " + filepath.Join(dir, name) + "\n" + string(b)}, found...)
 				break

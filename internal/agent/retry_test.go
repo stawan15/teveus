@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 func TestRetriesBusyProviders(t *testing.T) {
@@ -18,8 +18,8 @@ func TestRetriesBusyProviders(t *testing.T) {
 	if res := r.until(true); res.IsError {
 		t.Fatalf("result %+v", res)
 	}
-	retries := r.count(func(e claude.Event) bool {
-		st, ok := e.(claude.Status)
+	retries := r.count(func(e backend.Event) bool {
+		st, ok := e.(backend.Status)
 		return ok && strings.HasPrefix(st.Status, "retrying")
 	})
 	if len(s.requests) != 3 || retries != 2 {

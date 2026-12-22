@@ -14,7 +14,6 @@ func rewindEngine(t *testing.T, dir string, history []Message, cps ...*checkpoin
 		session:     "api-rewind-test",
 		history:     history,
 		checkpoints: cps,
-		seen:        map[string]readSig{},
 	}
 }
 

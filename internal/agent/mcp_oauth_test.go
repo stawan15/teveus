@@ -223,6 +223,7 @@ func TestMCPOAuthPKCEMatches(t *testing.T) {
 		cb, _ := url.Parse(u.Query().Get("redirect_uri"))
 		q := cb.Query()
 		q.Set("code", o.code)
+		q.Set("state", u.Query().Get("state"))
 		cb.RawQuery = q.Encode()
 		go http.Get(cb.String())
 	}
@@ -246,4 +247,22 @@ func TestMCPOAuthPKCEMatches(t *testing.T) {
 func s256(v string) string {
 	sum := sha256.Sum256([]byte(v))
 	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+// A callback with the wrong state is rejected instead of exchanging its code.
+func TestMCPOAuthRejectsWrongState(t *testing.T) {
+	o := newOAuthMCP(t)
+	open := func(authorizeURL string) {
+		u, _ := url.Parse(authorizeURL)
+		cb, _ := url.Parse(u.Query().Get("redirect_uri"))
+		q := cb.Query()
+		q.Set("code", o.code)
+		q.Set("state", "not-the-state")
+		cb.RawQuery = q.Encode()
+		go http.Get(cb.String())
+	}
+	if _, err := MCPLogin(context.Background(), o.srv.URL+"/api/mcp",
+		o.srv.URL+"/.well-known/oauth-protected-resource", open); err == nil {
+		t.Fatal("a callback with the wrong state was accepted")
+	}
 }

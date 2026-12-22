@@ -12,7 +12,7 @@ func TestEnvironmentSecret(t *testing.T) {
 	secret := []string{
 		"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
 		"GITHUB_TOKEN", "MY_CUSTOM_TOKEN", "SOME_API_KEY", "DB_PASSWORD", "SERVICE_SECRET",
-		"TEVEUS_PHONE_TOKEN", "GH_TOKEN", "NPM_TOKEN", "my_access_key",
+		"GH_TOKEN", "NPM_TOKEN", "my_access_key",
 	}
 	for _, k := range secret {
 		if !environmentSecret(k) {
@@ -118,5 +118,16 @@ func TestCommandTouchesSecrets(t *testing.T) {
 		if e.commandTouchesSecrets(c) {
 			t.Errorf("%q is an ordinary command", c)
 		}
+	}
+}
+
+func TestFetchClientIgnoresProxyEnv(t *testing.T) {
+	c := fetchClient()
+	tr, ok := c.Transport.(*http.Transport)
+	if !ok {
+		t.Fatalf("transport = %T", c.Transport)
+	}
+	if tr.Proxy != nil {
+		t.Fatal("fetch client uses a proxy, which can bypass the dial-time local-address guard")
 	}
 }

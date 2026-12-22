@@ -4,11 +4,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/stawan15/teveus/internal/agent"
-	"github.com/stawan15/teveus/internal/antigravity"
 )
 
 // Reasoning effort: how hard the model thinks before answering. "auto"
-// leaves it to the model (or, on Claude Code, to its own /config).
+// leaves it to the model.
 var effortLevels = []struct{ name, desc string }{
 	{"auto", "the model's own default"},
 	{"low", "quickest and cheapest · questions, small edits, simple lookups"},
@@ -26,14 +25,10 @@ func (m *Model) effort() string {
 }
 
 // effortInUse is the level the current model is actually asked for, and
-// whether the user's pick had to be lowered to get there. Claude Code takes
-// the CLI's own wording, so its scale is trusted as-is.
+// whether the user's pick had to be lowered to get there.
 func (m *Model) effortInUse() (string, bool) {
 	want := m.settings.Effort
-	if want == "" {
-		return "auto", false
-	}
-	if m.engine != "api" && m.engine != "antigravity" {
+	if want == "" || m.model == "" {
 		return want, false
 	}
 	return agent.ClampToModel(want, m.model, m.modelReasoning(m.model))
@@ -73,11 +68,10 @@ func (m *Model) openEffortSlider() {
 // effortCeiling is the highest level the current model takes, and whether that
 // is below the top of the scale.
 func (m *Model) effortCeiling() (string, bool) {
-	if m.engine != "api" && m.engine != "antigravity" {
+	if m.model == "" {
 		return "max", false
 	}
-	lvl, capped := agent.ClampToModel("max", m.model, m.modelReasoning(m.model))
-	return lvl, capped
+	return agent.ClampToModel("max", m.model, m.modelReasoning(m.model))
 }
 
 func effortRankOf(level string) int {
@@ -89,8 +83,7 @@ func effortRankOf(level string) int {
 	return 0
 }
 
-// setEffort applies a level: from the next request on the Direct API engine,
-// by restarting Claude Code (keeping the conversation) on the Claude engine.
+// setEffort applies a level from the next request on.
 func (m *Model) setEffort(level string) tea.Cmd {
 	if level == "" {
 		m.openEffortSlider()
@@ -114,13 +107,7 @@ func (m *Model) setEffort(level string) tea.Cmd {
 	saveSettings(m.settings)
 	if eng, ok := m.client.(*agent.Engine); ok {
 		eng.SetEffort(m.settings.Effort)
-		m.note("effort → "+level, true)
-		return nil
 	}
-	if agy, ok := m.client.(*antigravity.Client); ok {
-		_ = agy.SetEffort(m.settings.Effort)
-		m.note("effort → "+level, true)
-		return nil
-	}
-	return m.restart("effort → " + level)
+	m.note("effort → "+level, true)
+	return nil
 }

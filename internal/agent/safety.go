@@ -9,7 +9,7 @@ import (
 // File tools are confined in two ways, whatever the permission mode:
 //
 //   - Credential stores are off limits: teveus's own config (API keys,
-//     permission rules, MCP approvals), Claude Code's login, SSH and GPG keys,
+//     permission rules, MCP approvals), other apps' login files, SSH and GPG keys,
 //     and the usual token files. A web page the model reads could try to
 //     talk it into sending one of these somewhere.
 //   - Paths outside the project always need the user's OK, even for reads
@@ -31,7 +31,7 @@ func (e *Engine) sensitivePath(p string, writing bool) bool {
 		for _, r := range []string{
 			".ssh", ".gnupg", ".aws/credentials", ".aws/config", ".netrc", ".git-credentials",
 			".npmrc", ".pypirc", ".docker/config.json", ".kube/config", ".config/gh/hosts.yml",
-			".claude/.credentials.json", ".config/gcloud/credentials.db", ".config/gcloud/application_default_credentials.json",
+			".config/gcloud/credentials.db", ".config/gcloud/application_default_credentials.json",
 			".local/share/opencode/auth.json",
 		} {
 			roots = append(roots, filepath.Join(home, r))
@@ -47,11 +47,15 @@ func (e *Engine) sensitivePath(p string, writing bool) bool {
 		if withinAny(cand, readable) {
 			continue
 		}
+		// Login files written by other tools commonly use this name.
+		if filepath.Base(cand) == ".credentials.json" {
+			return true
+		}
 		for _, r := range roots {
 			for _, rr := range realPaths(r) {
 				if within(cand, rr) {
-					// Public SSH keys are fine to read.
-					return !(strings.HasSuffix(cand, ".pub") && strings.Contains(cand, string(filepath.Separator)+".ssh"+string(filepath.Separator)))
+					// Public SSH keys are fine to read, never to write.
+					return !(!writing && strings.HasSuffix(cand, ".pub") && strings.Contains(cand, string(filepath.Separator)+".ssh"+string(filepath.Separator)))
 				}
 			}
 		}
@@ -136,9 +140,9 @@ var secretCommandMarkers = []string{
 	".ssh/", ".ssh ", "id_rsa", "id_ed25519", "id_ecdsa",
 	".gnupg", ".aws/credentials", ".aws/config", ".netrc", ".git-credentials",
 	".npmrc", ".pypirc", ".docker/config.json", ".kube/config",
-	".claude/.credentials.json", ".config/gh/hosts.yml",
+	".credentials.json", ".config/gh/hosts.yml",
 	".config/gcloud", ".local/share/opencode/auth.json",
-	"auth.json", "phone-token", "mcp-approved.json",
+	"auth.json", "mcp-approved.json",
 	"security-credentials", "169.254.169.254",
 }
 

@@ -8,7 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 func TestEventMsgBatchingCoalescesDeltas(t *testing.T) {
@@ -16,9 +16,9 @@ func TestEventMsgBatchingCoalescesDeltas(t *testing.T) {
 	m := New(Config{Dark: true})
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 36})
 
-	ch := make(chan claude.Event, 40)
+	ch := make(chan backend.Event, 40)
 	for i := 0; i < 30; i++ {
-		ch <- claude.TextDelta{Text: fmt.Sprintf("w%d ", i)}
+		ch <- backend.TextDelta{Text: fmt.Sprintf("w%d ", i)}
 	}
 	first := <-ch
 	_, cmd := m.Update(eventMsg{gen: m.gen, ev: first, ch: ch})
@@ -44,9 +44,9 @@ func TestEventMsgBatchingHandlesClosedChannel(t *testing.T) {
 	m := New(Config{Dark: true})
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 36})
 
-	ch := make(chan claude.Event, 5)
-	ch <- claude.TextDelta{Text: "hello "}
-	ch <- claude.TextDelta{Text: "world"}
+	ch := make(chan backend.Event, 5)
+	ch <- backend.TextDelta{Text: "hello "}
+	ch <- backend.TextDelta{Text: "world"}
 	close(ch)
 
 	first := <-ch
@@ -97,13 +97,13 @@ func TestHeaderCacheInvalidatesOnChange(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	m := New(Config{Dark: true})
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 36})
-	m.model = "claude-sonnet-4-5"
+	m.model = "sonnet-4-5"
 	h1 := m.header()
 	h2 := m.header()
 	if h1 != h2 {
 		t.Fatal("cached header mismatch")
 	}
-	m.model = "claude-opus-4-5"
+	m.model = "opus-4-5"
 	h3 := m.header()
 	if h3 == h1 || !strings.Contains(h3, "opus-4-5") {
 		t.Fatalf("header did not update on model change: %q", h3)
@@ -128,39 +128,6 @@ func TestRowCacheDoesNotStallPastLimit(t *testing.T) {
 	}
 }
 
-func TestTokenSaversPreserved(t *testing.T) {
-	t.Setenv("TEVEUS_CONFIG", t.TempDir())
-	m := New(Config{Dark: true, Engine: "claude"})
-	m.settings.Concise = true
-	m.settings.LeanTools = true
-	m.settings.MinimalCode = "strict"
-
-	opts := m.applySavers(claude.Options{})
-	if !strings.Contains(opts.AppendPrompt, "concise") {
-		t.Fatalf("expected concise prompt, got %q", opts.AppendPrompt)
-	}
-	if len(opts.DisallowTools) == 0 {
-		t.Fatal("expected leanDisallowed tools on claude engine")
-	}
-	if lbl := m.saverLabel(); !strings.Contains(lbl, "concise") || !strings.Contains(lbl, "lean") || !strings.Contains(lbl, "minimal strict") {
-		t.Fatalf("unexpected saverLabel: %q", lbl)
-	}
-
-	// -full disables all savers.
-	m.cfg.Full = true
-	fullOpts := m.applySavers(claude.Options{})
-	if fullOpts.AppendPrompt != "" || len(fullOpts.DisallowTools) != 0 {
-		t.Fatalf("-full should disable savers, got %+v", fullOpts)
-	}
-
-	// Direct API engine also displays "lean" in saverLabel.
-	mAPI := New(Config{Dark: true, Engine: "api"})
-	mAPI.settings.LeanTools = true
-	if lbl := mAPI.saverLabel(); !strings.Contains(lbl, "lean") {
-		t.Fatalf("expected lean in API saverLabel, got %q", lbl)
-	}
-}
-
 func TestToolProgressAndLiveTimerRendered(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	m := New(Config{Dark: true})
@@ -172,7 +139,7 @@ func TestToolProgressAndLiveTimerRendered(t *testing.T) {
 	}
 	m.tools["b1"] = tb
 	m.add(tb)
-	m.handleEvent(claude.ToolProgress{ToolUseID: "b1", Output: "running pkg/foo\nok pkg/foo"})
+	m.handleEvent(backend.ToolProgress{ToolUseID: "b1", Output: "running pkg/foo\nok pkg/foo"})
 	m.refresh()
 
 	rendered := m.r.render(tb, 80)
@@ -201,7 +168,7 @@ func TestMinimalThemeAndCleanSidebar(t *testing.T) {
 }
 
 type sendStubBackend struct {
-	claude.Backend
+	backend.Backend
 	sent []string
 }
 
@@ -235,32 +202,12 @@ func TestEnterRendersUserMessageImmediately(t *testing.T) {
 	}
 }
 
-func TestAgyModelPickerChainsToEffortSlider(t *testing.T) {
-	t.Setenv("TEVEUS_CONFIG", t.TempDir())
-	m := New(Config{Dark: true, Engine: "antigravity"})
-	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
-	m.models = []claude.ModelInfo{
-		{Value: "gemini-4-neon", DisplayName: "Gemini 4 Neon", Reasoning: []string{"low", "medium", "high"}},
-	}
-	m.openModelPicker()
-	if m.pop.mode != popPicker {
-		t.Fatalf("expected model picker open, got mode=%v", m.pop.mode)
-	}
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	if m.model != "gemini-4-neon" {
-		t.Fatalf("expected model gemini-4-neon, got %q", m.model)
-	}
-	if m.pop.mode != popSlider || !strings.Contains(m.pop.title, "effort") {
-		t.Fatalf("expected effort slider to open right after picking Agy model, got mode=%v title=%q", m.pop.mode, m.pop.title)
-	}
-}
-
 func TestHeaderShowsActiveEffort(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
-	m := New(Config{Dark: true, Engine: "antigravity"})
+	m := New(Config{Dark: true})
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.model = "gemini-4-neon"
-	m.models = []claude.ModelInfo{
+	m.models = []backend.ModelInfo{
 		{Value: "gemini-4-neon", DisplayName: "Gemini 4 Neon", Reasoning: []string{"low", "medium", "high"}},
 	}
 	hAuto := m.header()
@@ -285,9 +232,9 @@ func BenchmarkEventBatchStream(b *testing.B) {
 	m.refresh()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		ch := make(chan claude.Event, 32)
+		ch := make(chan backend.Event, 32)
 		for j := 0; j < 20; j++ {
-			ch <- claude.TextDelta{Text: "tok "}
+			ch <- backend.TextDelta{Text: "tok "}
 		}
 		first := <-ch
 		m.Update(eventMsg{gen: m.gen, ev: first, ch: ch})

@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -80,17 +78,5 @@ func TestSearchNoMatch(t *testing.T) {
 	m.Update(searchMsg{query: "zzz"})
 	if m.pop.open() || !strings.Contains(m.notice, "no matches") {
 		t.Fatalf("notice = %q", m.notice)
-	}
-}
-
-func TestSearchSkipsUnreadableClaudeSessions(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "s.jsonl")
-	os.WriteFile(path, []byte(`{"type":"user","message":{"content":"find the Widget factory"}}
-not json
-{"type":"assistant","message":{"content":[{"type":"text","text":"the widget factory is in a.go"},{"type":"tool_use","name":"Read"}]}}
-`), 0o644)
-	h, ok := searchSession(savedSession{engine: "claude", path: path}, "widget")
-	if !ok || h.n != 2 {
-		t.Fatalf("hit = %+v, %v", h, ok)
 	}
 }

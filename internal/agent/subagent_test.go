@@ -2,11 +2,12 @@ package agent
 
 import (
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // A Task call must run a subagent with read-only tools, nest its events under
@@ -36,7 +37,7 @@ func TestTaskRunsASubagent(t *testing.T) {
 	// The subagent's Glob must be nested under the Task call.
 	nested := 0
 	for _, ev := range r.events {
-		if am, ok := ev.(claude.AssistantMessage); ok && am.Parent == "call-1" {
+		if am, ok := ev.(backend.AssistantMessage); ok && am.Parent == "call-1" {
 			for _, b := range am.Blocks {
 				if b.Type == "tool_use" && b.Name == "Glob" {
 					nested++
@@ -51,7 +52,7 @@ func TestTaskRunsASubagent(t *testing.T) {
 	// The report must come back as the Task tool's result.
 	report := ""
 	for _, ev := range r.events {
-		if tr, ok := ev.(claude.ToolResults); ok && tr.Parent == "" {
+		if tr, ok := ev.(backend.ToolResults); ok && tr.Parent == "" {
 			for _, b := range tr.Results {
 				if b.ToolUseID == "call-1" {
 					report = b.ResultText()
@@ -90,7 +91,7 @@ func TestSubagentGetsOnlyReadOnlyTools(t *testing.T) {
 func TestSubagentCanLoadSkills(t *testing.T) {
 	isolateHome(t)
 	dir := t.TempDir()
-	writeFile(t, filepath.Join(dir, ".claude/skills/review/SKILL.md"), "---\nname: review\ndescription: Review a diff\n---\nRead every hunk twice.")
+	writeFile(t, filepath.Join(dir, ".agents/skills/review/SKILL.md"), "---\nname: review\ndescription: Review a diff\n---\nRead every hunk twice.")
 	e, _ := Start(Options{Cwd: dir, Model: "openai/m", Mode: "auto", Store: NewStore(t.TempDir())})
 	defer e.Close()
 
@@ -106,28 +107,52 @@ func TestSubagentCanLoadSkills(t *testing.T) {
 	}
 }
 
-// The SubagentModel setting must pick the model the subagent runs on, falling
-// back to the conversation's when that model isn't connected.
-func TestSubagentModelFallback(t *testing.T) {
+func TestSubagentGetsProjectInstructions(t *testing.T) {
+	isolateHome(t)
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "AGENTS.md"), "Never use package foo; cite path:line.")
+	e := &Engine{opts: Options{Cwd: dir}}
+	sub := &subConv{e: e, box: NewToolbox(dir)}
+	if got := sub.system(); !strings.Contains(got, "Never use package foo") {
+		t.Fatalf("subagent system prompt lacks AGENTS.md:\n%s", got)
+	}
+}
+
+func TestSubagentReadsDoNotSatisfyMainReadBeforeEdit(t *testing.T) {
 	s := &script{replies: []string{
-		oaiToolCall("call-1", "Task", `{"description":"look","prompt":"look around"}`),
-		oaiText("nothing here."),
-		oaiText("done."),
+		oaiToolCall("call-1", "Task", `{"description":"read a","prompt":"read a.txt"}`),
+		oaiToolCall("sub-1", "Read", `{"file_path":"a.txt"}`),
+		oaiText("read it"),
+		oaiToolCall("main-1", "Edit", `{"file_path":"a.txt","old_string":"hello","new_string":"bye"}`),
+		oaiText("done"),
 	}}
 	srv := httptest.NewServer(s.handler(t, `{"data":[]}`))
 	defer srv.Close()
-
-	r, _ := startEngine(t, "openai", Credential{Key: "k", BaseURL: srv.URL}, "openai/main-model", "auto")
-	// Ask for a provider that isn't connected: it must not fail the turn.
-	r.e.SetSubagentModel("groq/not-connected")
-	r.e.Send("look around and report")
-	res := r.until(true)
-	if res.IsError {
-		t.Fatalf("a missing subagent model failed the turn: %s", res.Text)
+	r, dir := startEngine(t, "openai", Credential{Key: "k", BaseURL: srv.URL}, "openai/m", "auto")
+	writeFile(t, filepath.Join(dir, "a.txt"), "hello\n")
+	r.e.Send("do it")
+	if res := r.until(true); res.IsError {
+		t.Fatalf("turn failed: %s", res.Text)
 	}
-	for _, req := range s.requests {
-		if m, _ := req["model"].(string); m == "not-connected" {
-			t.Fatal("the unconnected model was used anyway")
+	r.e.mu.Lock()
+	var subRes, mainRes string
+	for _, m := range r.e.history {
+		if m.Role == "tool" && m.ToolCallID == "sub-1" {
+			subRes = m.Result
 		}
+		if m.Role == "tool" && m.ToolCallID == "main-1" {
+			mainRes = m.Result
+		}
+	}
+	r.e.mu.Unlock()
+	if strings.Contains(subRes, "Read") && strings.Contains(subRes, "before") {
+		t.Fatalf("subagent's own read failed: %q", subRes)
+	}
+	if !strings.Contains(mainRes, "Read") {
+		t.Fatalf("main edit was allowed after only a subagent read: %q", mainRes)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "a.txt"))
+	if string(b) != "hello\n" {
+		t.Fatalf("a.txt was changed: %q", b)
 	}
 }

@@ -25,10 +25,10 @@ import (
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
-// Images reach the input the way Claude Code takes them: a dropped or pasted
+// Images reach the input as: a dropped or pasted
 // file path, or ctrl+v with a picture on the clipboard. Each shows as an
 // "[Image #N]" placeholder and goes with the message when it is sent.
 
@@ -45,9 +45,9 @@ var (
 )
 
 // attachImage stores a picture and returns its placeholder.
-func (m *Model) attachImage(img claude.Image) string {
+func (m *Model) attachImage(img backend.Image) string {
 	if m.images == nil {
-		m.images = map[int]claude.Image{}
+		m.images = map[int]backend.Image{}
 	}
 	m.imageN++
 	m.images[m.imageN] = img
@@ -55,8 +55,8 @@ func (m *Model) attachImage(img claude.Image) string {
 }
 
 // imagesIn returns the pictures a message refers to, in order.
-func (m *Model) imagesIn(s string) []claude.Image {
-	var out []claude.Image
+func (m *Model) imagesIn(s string) []backend.Image {
+	var out []backend.Image
 	seen := map[int]bool{}
 	for _, ref := range imageRef.FindAllStringSubmatch(s, -1) {
 		n, _ := strconv.Atoi(ref[1])
@@ -149,23 +149,23 @@ func splitPaths(s string) []string {
 
 // prepareImage checks the picture's type and scales it down when it is
 // larger than the API uses.
-func prepareImage(data []byte) (claude.Image, error) {
+func prepareImage(data []byte) (backend.Image, error) {
 	mt := http.DetectContentType(data)
 	switch mt {
 	case "image/png", "image/jpeg", "image/gif", "image/webp":
 	default:
-		return claude.Image{}, errors.New("not a PNG, JPEG, GIF or WebP image")
+		return backend.Image{}, errors.New("not a PNG, JPEG, GIF or WebP image")
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
-		return claude.Image{}, err
+		return backend.Image{}, err
 	}
 	if max(cfg.Width, cfg.Height) <= maxImageEdge && len(data) <= maxImageBytes && mt != "image/webp" {
-		return claude.Image{MediaType: mt, Data: data}, nil
+		return backend.Image{MediaType: mt, Data: data}, nil
 	}
 	src, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return claude.Image{}, err
+		return backend.Image{}, err
 	}
 	w, h := cfg.Width, cfg.Height
 	if long := max(w, h); long > maxImageEdge {
@@ -185,16 +185,16 @@ func prepareImage(data []byte) (claude.Image, error) {
 		mt, err = "image/jpeg", jpeg.Encode(&buf, dst, &jpeg.Options{Quality: 85})
 	}
 	if err != nil {
-		return claude.Image{}, err
+		return backend.Image{}, err
 	}
 	if buf.Len() > maxImageBytes {
-		return claude.Image{}, errors.New("image is over 5 MB even when scaled down")
+		return backend.Image{}, errors.New("image is over 5 MB even when scaled down")
 	}
-	return claude.Image{MediaType: mt, Data: buf.Bytes()}, nil
+	return backend.Image{MediaType: mt, Data: buf.Bytes()}, nil
 }
 
 type clipImageMsg struct {
-	img claude.Image
+	img backend.Image
 	err error
 }
 

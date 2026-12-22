@@ -8,8 +8,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-
-	"github.com/stawan15/teveus/internal/claude"
 )
 
 var ansiRE = regexp.MustCompile(`\x1b\[[0-9;]*m`)
@@ -22,7 +20,7 @@ func plain(s string) string {
 	return strings.Join(lines, "\n")
 }
 
-// Drives the real model against a live claude process. Opt-in:
+// Drives the real model against the live provider API. Opt-in:
 // TEVEUS_SMOKE=1 TEVEUS_DIR=/some/dir go test ./internal/ui -run Smoke -v
 func TestSmoke(t *testing.T) {
 	if os.Getenv("TEVEUS_SMOKE") == "" {
@@ -32,7 +30,7 @@ func TestSmoke(t *testing.T) {
 	dir := os.Getenv("TEVEUS_DIR")
 	os.WriteFile(dir+"/notes.md", []byte("# notes\n"), 0o644)
 
-	m := New(Config{Claude: claude.Options{Cwd: dir, Model: "haiku"}, Dark: true})
+	m := New(Config{Cwd: dir, Model: "haiku", Dark: true})
 	msgs := make(chan tea.Msg, 1024)
 	var run func(tea.Cmd)
 	run = func(c tea.Cmd) {

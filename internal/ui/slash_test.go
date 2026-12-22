@@ -80,10 +80,3 @@ func writeSkill(t *testing.T, dir, name, body string) {
 		t.Fatal(err)
 	}
 }
-
-type sendRecorder struct {
-	backend.Backend
-	sent []string
-}
-
-func (s *sendRecorder) Send(text string) error { s.sent = append(s.sent, text); return nil }

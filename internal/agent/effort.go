@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // Reasoning effort is one scale in the app and a different set of words at
@@ -29,8 +29,8 @@ func effortRank(level string) int {
 }
 
 // protocolEffort is the highest level a wire protocol can express. OpenAI-style
-// APIs take low/medium/high; Claude Code and Anthropic also take max, and the
-// CLI its own xhigh.
+// OpenAI-style APIs take low/medium/high; Anthropic also takes max and
+// xhigh.
 func protocolEffort(protocol Protocol) int {
 	switch protocol {
 	case Anthropic:
@@ -240,5 +240,5 @@ func (e *Engine) sayEffortOnce(why string) {
 	if said {
 		return
 	}
-	e.emit(claude.Notice{Text: "Effort lowered for this model: " + why})
+	e.emit(backend.Notice{Text: "Effort lowered for this model: " + why})
 }

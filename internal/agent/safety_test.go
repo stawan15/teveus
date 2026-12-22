@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 func jsonArgs(kv ...any) string {
@@ -42,7 +42,7 @@ func safetyRun(t *testing.T, mode, cfgDir, call string, setup func(dir string) s
 	r := &run{t: t, e: e}
 	e.Send("go")
 	r.until(false) // deny any prompt: nothing leaves the machine
-	asked = r.count(func(e claude.Event) bool { _, ok := e.(*claude.PermissionRequest); return ok }) > 0
+	asked = r.count(func(e backend.Event) bool { _, ok := e.(*backend.PermissionRequest); return ok }) > 0
 	if len(s.requests) > 1 {
 		result = fmt.Sprint(s.requests[1]["messages"])
 	}
@@ -71,15 +71,18 @@ func TestCredentialFilesAreOffLimitsInEveryMode(t *testing.T) {
 	home, _ := os.UserHomeDir()
 	e := &Engine{opts: Options{ConfigDir: cfg}}
 	for p, want := range map[string]bool{
-		filepath.Join(home, ".ssh", "id_ed25519"):           true,
-		filepath.Join(home, ".ssh", "id_ed25519.pub"):       false,
-		filepath.Join(home, ".aws", "credentials"):          true,
-		filepath.Join(home, ".claude", ".credentials.json"): true,
-		filepath.Join(home, "projects", "x.go"):             false,
+		filepath.Join(home, ".ssh", "id_ed25519"):        true,
+		filepath.Join(home, ".ssh", "id_ed25519.pub"):    false,
+		filepath.Join(home, ".aws", "credentials"):       true,
+		filepath.Join(home, "apps", ".credentials.json"): true,
+		filepath.Join(home, "projects", "x.go"):          false,
 	} {
 		if got := e.sensitivePath(p, false); got != want {
 			t.Errorf("sensitive(%s) = %v", p, got)
 		}
+	}
+	if !e.sensitivePath(filepath.Join(home, ".ssh", "id_ed25519.pub"), true) {
+		t.Error("writing a .pub file inside .ssh is allowed")
 	}
 }
 

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // LIVE_MODEL=google/gemini-3.5-flash go test ./internal/agent -run Live -v
@@ -25,10 +25,10 @@ func TestLiveToolRoundTrip(t *testing.T) {
 	r := &run{t: t, e: e}
 	e.Send("Use the Glob tool to find *.go files here, then run `date` with Bash, then reply with the count of .go files only.")
 	res := r.until(true)
-	tools := r.count(func(ev claude.Event) bool { _, ok := ev.(claude.ToolResults); return ok })
+	tools := r.count(func(ev backend.Event) bool { _, ok := ev.(backend.ToolResults); return ok })
 	var text string
 	for _, ev := range r.events {
-		if am, ok := ev.(claude.AssistantMessage); ok {
+		if am, ok := ev.(backend.AssistantMessage); ok {
 			for _, b := range am.Blocks {
 				if b.Type == "text" {
 					text = b.Text

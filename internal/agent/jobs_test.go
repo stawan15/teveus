@@ -82,3 +82,23 @@ func TestSubagentsCannotTouchBackgroundJobs(t *testing.T) {
 		t.Fatal("a subagent needs its read-only tools")
 	}
 }
+
+func TestBackgroundToolsAreRegistered(t *testing.T) {
+	e := &Engine{opts: Options{Cwd: t.TempDir()}}
+	list := e.tools(true)
+	names := map[string]bool{}
+	var bashSchema map[string]any
+	for _, tl := range list {
+		names[tl.def.Name] = true
+		if tl.def.Name == "Bash" {
+			bashSchema = tl.def.Schema
+		}
+	}
+	if !names["BashOutput"] || !names["KillShell"] {
+		t.Fatalf("background job tools missing: %v", names)
+	}
+	props, _ := bashSchema["properties"].(map[string]any)
+	if _, ok := props["run_in_background"]; !ok {
+		t.Fatal("Bash schema has no run_in_background property")
+	}
+}

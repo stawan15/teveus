@@ -7,7 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 func slashPopup(t *testing.T, input string) []choice {
@@ -15,7 +15,7 @@ func slashPopup(t *testing.T, input string) []choice {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	m := New(Config{Dark: true})
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	m.commands = []claude.Command{{Name: "review", Description: "Review a pull request"}}
+	m.commands = []backend.Command{{Name: "review", Description: "Review a pull request"}}
 	m.input.SetValue(input)
 	m.afterInput()
 	return m.pop.list
@@ -50,8 +50,7 @@ func TestSlashSearchFindsHiddenCommands(t *testing.T) {
 }
 
 // A skill dropped into the project's own ".agent" layout is a slash command
-// straight away: no setup, no restart, and Claude Code's ".claude" list isn't
-// needed for it to appear.
+// straight away: no setup and no restart needed for it to appear.
 func TestOwnLayoutShowsUpInTheSlashMenu(t *testing.T) {
 	dir := t.TempDir()
 	m := newModelIn(t, dir)
@@ -63,31 +62,10 @@ func TestOwnLayoutShowsUpInTheSlashMenu(t *testing.T) {
 	}
 }
 
-// Claude Code can't read ".agent", so the app fills those commands in itself
-// and the transcript still shows what the user typed.
-func TestOwnLayoutCommandIsExpandedForClaudeCode(t *testing.T) {
-	dir := t.TempDir()
-	m := newModelIn(t, dir)
-	rec := &sendRecorder{}
-	m.client, m.engine = rec, "claude"
-	writeSkill(t, dir, "review", "Read every hunk twice.")
-	m.submit("/review only the parser")
-	// A skill's own files are relative to the skill, so its directory comes
-	// first; the transcript still shows the command the user typed.
-	want := "Directory: " + filepath.Join(dir, ".agent/skills/review") +
-		"\n\nRead every hunk twice.\n\nARGUMENTS: only the parser"
-	if len(rec.sent) != 1 || rec.sent[0] != want {
-		t.Fatalf("sent %q", rec.sent)
-	}
-	if last := m.blocks[len(m.blocks)-1]; last.text != "/review only the parser" {
-		t.Fatalf("transcript shows %q", last.text)
-	}
-}
-
 func newModelIn(t *testing.T, dir string) *Model {
 	t.Helper()
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
-	m := New(Config{Dark: true, Claude: claude.Options{Cwd: dir}})
+	m := New(Config{Dark: true, Cwd: dir})
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return m
 }
@@ -104,7 +82,7 @@ func writeSkill(t *testing.T, dir, name, body string) {
 }
 
 type sendRecorder struct {
-	claude.Backend
+	backend.Backend
 	sent []string
 }
 

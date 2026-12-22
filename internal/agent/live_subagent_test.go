@@ -6,14 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // A real provider, a real Task call: does the main model hand work to a
 // subagent and use its report?
 //
 //	LIVE_MODEL=deepseek/deepseek-chat go test ./internal/agent -run LiveSubagent -v
-//	LIVE_SUBAGENT=deepseek/deepseek-chat   # optional, defaults to LIVE_MODEL
 //
 // Uses the credentials saved by /login, like the other live tests.
 func TestLiveSubagent(t *testing.T) {
@@ -21,7 +20,6 @@ func TestLiveSubagent(t *testing.T) {
 	if model == "" {
 		t.Skip("set LIVE_MODEL")
 	}
-	sub := os.Getenv("LIVE_SUBAGENT")
 	home, _ := os.UserHomeDir()
 	dir := t.TempDir()
 	// Three files with a distinctive marker in one of them, so the answer can
@@ -30,7 +28,7 @@ func TestLiveSubagent(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "beta.go"), "package x\nconst Marker = \"PINEAPPLE-42\"\n")
 	writeFile(t, filepath.Join(dir, "gamma.go"), "package x\n// nothing\n")
 
-	e, err := Start(Options{Cwd: dir, Model: model, Mode: "auto", SubagentModel: sub,
+	e, err := Start(Options{Cwd: dir, Model: model, Mode: "auto",
 		Store: NewStore(filepath.Join(home, ".config", "teveus"))})
 	if err != nil {
 		t.Fatalf("start: %v", err)
@@ -41,8 +39,8 @@ func TestLiveSubagent(t *testing.T) {
 		"and report its exact value. Do not read the files yourself: use Task.")
 	res := r.until(true)
 
-	tasks := r.count(func(ev claude.Event) bool {
-		am, ok := ev.(claude.AssistantMessage)
+	tasks := r.count(func(ev backend.Event) bool {
+		am, ok := ev.(backend.AssistantMessage)
 		if !ok {
 			return false
 		}
@@ -53,13 +51,13 @@ func TestLiveSubagent(t *testing.T) {
 		}
 		return false
 	})
-	nested := r.count(func(ev claude.Event) bool {
-		am, ok := ev.(claude.AssistantMessage)
+	nested := r.count(func(ev backend.Event) bool {
+		am, ok := ev.(backend.AssistantMessage)
 		return ok && am.Parent != ""
 	})
 	final := ""
 	for _, ev := range r.events {
-		if am, ok := ev.(claude.AssistantMessage); ok && am.Parent == "" {
+		if am, ok := ev.(backend.AssistantMessage); ok && am.Parent == "" {
 			for _, b := range am.Blocks {
 				if b.Type == "text" {
 					final = b.Text
@@ -67,8 +65,8 @@ func TestLiveSubagent(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("model=%s subagent=%q · Task calls=%d · subagent steps=%d · error=%v",
-		model, sub, tasks, nested, res.IsError)
+	t.Logf("model=%s · Task calls=%d · subagent steps=%d · error=%v",
+		model, tasks, nested, res.IsError)
 	t.Logf("final reply: %s", strings.TrimSpace(final))
 
 	if res.IsError {

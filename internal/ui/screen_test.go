@@ -9,7 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stawan15/teveus/internal/agent"
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // Whatever the transcript holds, every frame must be exactly as tall as the
@@ -76,7 +76,7 @@ func TestScreenNeverOverflows(t *testing.T) {
 		check("multi-line input")
 
 		in, _ := json.Marshal(map[string]any{"command": strings.Repeat(mixed+" ", 5), "description": mixed})
-		m.handleEvent(&claude.PermissionRequest{RequestID: "p1", ToolName: "Bash", Input: in, Description: mixed,
+		m.handleEvent(&backend.PermissionRequest{RequestID: "p1", ToolName: "Bash", Input: in, Description: mixed,
 			Suggestions: json.RawMessage(`["rule"]`), AlwaysLabel: "always allow `" + mixed + "` commands in this project"})
 		m.layout()
 		check("permission prompt")
@@ -85,11 +85,6 @@ func TestScreenNeverOverflows(t *testing.T) {
 
 		m.Update(tea.KeyMsg{Type: tea.KeyCtrlK})
 		check("palette")
-		m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-
-		m.settings.Onboarded = true
-		m.askClaudeNotice(func(*Model) tea.Cmd { return nil })
-		check("Claude Code notice")
 		m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 
 		m.openEffortSlider()

@@ -21,14 +21,14 @@ type mcpDoneMsg struct {
 	switchedOff bool
 }
 
-// showMCP lists the Direct API engine's MCP servers, and offers what each one
-// needs: approval for a project's file, a token for a server that answered 401,
-// a retry for one that failed to start, and adding one by hand. The Claude Code
-// engine manages its own servers, so /mcp goes to it.
+// showMCP lists the MCP servers, and offers what each one needs: approval for
+// a project's file, a token for a server that answered 401, a retry for one
+// that failed to start, and adding one by hand.
 func (m *Model) showMCP() tea.Cmd {
 	eng, ok := m.client.(*agent.Engine)
 	if !ok {
-		return m.send("/mcp")
+		m.note("not connected: /login first", false)
+		return nil
 	}
 	m.openMCPPicker(eng)
 	return nil

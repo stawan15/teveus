@@ -15,7 +15,7 @@ import (
 // child inherit the descriptor: it copies from the reader in a goroutine that
 // waits for an EOF a terminal never sends, so Run never returns, the finished
 // message never arrives, and the app stays frozen on the command's last line
-// (the updater and Claude Code's sign-in both did). A real file is inherited
+// (the updater did). A real file is inherited
 // directly and needs no copy.
 func execInTerminal(cmd *exec.Cmd, fn tea.ExecCallback) tea.Cmd {
 	if cmd.Stdin == nil {

@@ -3,7 +3,6 @@ package agent
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -14,13 +13,13 @@ import (
 // a prompt, a tool prints an .env, `curl -v` echoes an Authorization header.
 // Everything that leaves the process or is written to disk goes through here:
 // the saved conversation (session.go), the prompt history (ui/extras.go), the
-// phone page and the terminal's tool output.
+// exported transcript and the terminal's tool output.
 //
 // Two layers:
 //
 //   - patterns catch the well-known shapes (sk-, ghp_, AKIA, PEM blocks…),
 //   - known values catch everything else, by matching the actual keys in
-//     auth.json and the phone token exactly.
+//     auth.json exactly.
 //
 // A value that is masked still shows its last four characters, so a person can
 // tell which key it was; the terminal and the page keep that hint, the secret
@@ -295,50 +294,8 @@ func RedactSession(s Session) Session {
 	return s
 }
 
-// ScrubSessions rewrites the saved conversations in dir with their secrets
-// masked, and reports how many files changed. It is what /scrub runs for
-// conversations saved before redaction existed.
-func ScrubSessions(dir string) (int, error) {
-	if dir == "" {
-		return 0, nil
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
-			continue
-		}
-		id := strings.TrimSuffix(e.Name(), ".json")
-		s, err := LoadSession(dir, id)
-		if err != nil {
-			continue
-		}
-		clean := RedactSession(s)
-		b, err := json.Marshal(clean)
-		if err != nil {
-			continue
-		}
-		old, err := os.ReadFile(filepath.Join(dir, e.Name()))
-		if err == nil && string(old) == string(b) {
-			continue
-		}
-		tmp := filepath.Join(dir, e.Name()) + ".tmp"
-		if err := os.WriteFile(tmp, b, 0o600); err != nil {
-			return n, err
-		}
-		if err := os.Rename(tmp, filepath.Join(dir, e.Name())); err != nil {
-			return n, err
-		}
-		n++
-	}
-	return n, nil
-}
-
 // LoadKnownSecrets teaches Redact the credentials this install holds: the API
-// keys in auth.json and the phone link token. Called once at startup.
+// keys in auth.json and the connected provider env keys. Called once at startup.
 func LoadKnownSecrets(configDir string) {
 	if configDir == "" {
 		return
@@ -359,9 +316,6 @@ func LoadKnownSecrets(configDir string) {
 				vals = append(vals, v)
 			}
 		}
-	}
-	if b, err := os.ReadFile(filepath.Join(configDir, "phone-token")); err == nil {
-		vals = append(vals, strings.TrimSpace(string(b)))
 	}
 	RememberSecret(vals...)
 }

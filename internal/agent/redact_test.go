@@ -101,17 +101,14 @@ func TestRedactLeavesOrdinaryText(t *testing.T) {
 
 func TestRedactKnownValues(t *testing.T) {
 	dir := t.TempDir()
-	// A self-hosted provider key with no recognisable shape, and the phone token.
+	// A self-hosted provider key with no recognisable shape.
 	store := NewStore(dir)
 	if err := store.Save("custom", Credential{Key: "zzz-this-is-my-private-key-123", BaseURL: "https://llm.internal"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "phone-token"), []byte("0123456789abcdef0123456789abcdef\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	LoadKnownSecrets(dir)
 
-	for _, secret := range []string{"zzz-this-is-my-private-key-123", "0123456789abcdef0123456789abcdef"} {
+	for _, secret := range []string{"zzz-this-is-my-private-key-123"} {
 		got := Redact("the value is " + secret + " ok")
 		if strings.Contains(got, secret) {
 			t.Errorf("%q survived: %s", secret, got)
@@ -162,30 +159,6 @@ func TestSaveSessionRedacts(t *testing.T) {
 	// And it still loads.
 	if _, err := LoadSession(dir, "s1"); err != nil {
 		t.Fatalf("LoadSession: %v", err)
-	}
-}
-
-func TestScrubSessionsCleansOldFiles(t *testing.T) {
-	dir := t.TempDir()
-	// A file written before redaction existed.
-	old := `{"id":"old","cwd":"/tmp","history":[{"role":"user","text":"key sk-abcdefghijklmnopqrstuvwxyz"}]}`
-	if err := os.WriteFile(filepath.Join(dir, "old.json"), []byte(old), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	n, err := ScrubSessions(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 {
-		t.Fatalf("scrubbed %d, want 1", n)
-	}
-	b, _ := os.ReadFile(filepath.Join(dir, "old.json"))
-	if strings.Contains(string(b), "abcdefghijklmnopqrstuvwxyz") {
-		t.Fatalf("the old file still holds the key: %s", b)
-	}
-	// A second run has nothing to do.
-	if n, err := ScrubSessions(dir); err != nil || n != 0 {
-		t.Fatalf("second run: %d %v", n, err)
 	}
 }
 

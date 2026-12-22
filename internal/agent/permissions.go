@@ -11,7 +11,7 @@ import (
 )
 
 // Permission rules let the user allow or block tool calls for good, in
-// Claude Code's syntax:
+// Rule syntax:
 //
 //	Bash               any command
 //	Bash(npm test)     exactly this command

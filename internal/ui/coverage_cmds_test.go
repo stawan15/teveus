@@ -6,10 +6,8 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"github.com/stawan15/teveus/internal/agent"
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // TestEveryLocalCommandRuns sends each slash command through the same dispatch
@@ -19,14 +17,14 @@ import (
 func TestEveryLocalCommandRuns(t *testing.T) {
 	for _, c := range localCmds {
 		c := c
-		if c.name == "exit" || c.name == "setup" {
+		if c.name == "exit" {
 			continue // quitting and restarting the intro need their own tests
 		}
 		t.Run(c.name, func(t *testing.T) {
 			m := testModel(t)
-			m.engine = "api" // no Claude Code gate to answer
+			m.engine = "api"
 			beforeSettings := m.settings
-			b := &captureBackend{tabBackend: tabBackend{ch: make(chan claude.Event, 8)}}
+			b := &captureBackend{tabBackend: tabBackend{ch: make(chan backend.Event, 8)}}
 			m.client = b
 
 			before := len(m.blocks)
@@ -55,13 +53,9 @@ func TestEveryLocalCommandRuns(t *testing.T) {
 func TestSlashCommandsWithArguments(t *testing.T) {
 	cases := []struct{ name, arg string }{
 		{"model", "openai/gpt-5.4"},
-		{"engine", "api"},
 		{"theme", "dark"},
 		{"permissions", "allow Bash(go test:*)"},
 		{"effort", "low"},
-		{"minimal", "strict"},
-		{"trim", "all"},
-		{"commit", "only the parser"},
 		{"diff", ""},
 	}
 	for _, c := range cases {
@@ -74,25 +68,9 @@ func TestSlashCommandsWithArguments(t *testing.T) {
 	}
 }
 
-func TestEnginePickerSwitchesEngines(t *testing.T) {
-	m := testModel(t)
-	m.openEnginePicker()
-	if m.pop.mode != popPicker {
-		t.Fatalf("popup = %v", m.pop.mode)
-	}
-	if len(m.pop.list) != 3 {
-		t.Fatalf("%d engines offered", len(m.pop.list))
-	}
-	for _, c := range m.pop.list {
-		if c.desc == "" {
-			t.Fatalf("%q has no explanation", c.label)
-		}
-	}
-}
-
 func TestModelPickerShowsConnectedModels(t *testing.T) {
 	m := testModel(t)
-	m.models = []claude.ModelInfo{
+	m.models = []backend.ModelInfo{
 		{Value: "openai/gpt-5.4", DisplayName: "gpt-5.4", Group: "OpenAI", Meta: "200k"},
 		{Value: "google/gemini", DisplayName: "gemini", Group: "Google", Free: true},
 	}
@@ -132,25 +110,8 @@ func TestModelPickerWithNothingConnectedOffersAWay(t *testing.T) {
 		labels = append(labels, c.label)
 	}
 	joined := strings.Join(labels, " | ")
-	if !strings.Contains(joined, "Claude Code") || !strings.Contains(joined, "provider") {
+	if !strings.Contains(joined, "provider") {
 		t.Fatalf("dead end instead of options: %s", joined)
-	}
-}
-
-func TestSubagentPickerListsModelsAndAuto(t *testing.T) {
-	m := testModel(t)
-	m.models = []claude.ModelInfo{{Value: "openai/gpt-5.4", DisplayName: "gpt-5.4"}}
-	m.openSubagentPicker("")
-	if m.pop.mode != popPicker {
-		t.Fatalf("popup = %v", m.pop.mode)
-	}
-	// It always offers the "same as the conversation" choice first.
-	if len(m.pop.list) < 2 {
-		t.Fatalf("rows = %d", len(m.pop.list))
-	}
-	m.pop.list[0].run(m)
-	if m.settings.SubagentModel != "" {
-		t.Fatalf("the default should clear the setting, got %q", m.settings.SubagentModel)
 	}
 }
 
@@ -170,17 +131,6 @@ func TestPurgeOffersBothChoices(t *testing.T) {
 		if c.desc == "" {
 			t.Fatalf("%q doesn't say what it removes", c.label)
 		}
-	}
-}
-
-func TestOnboardingAsksTheThreeQuestions(t *testing.T) {
-	m := testModel(t)
-	m.startOnboarding()
-	if m.pop.mode != popPicker {
-		t.Fatalf("popup = %v", m.pop.mode)
-	}
-	if len(m.pop.list) == 0 {
-		t.Fatal("no questions")
 	}
 }
 
@@ -255,53 +205,6 @@ func TestSearchFindsTextInEarlierConversations(t *testing.T) {
 	}
 }
 
-func TestExportWritesMarkdown(t *testing.T) {
-	m := testModel(t)
-	m.cwd = t.TempDir()
-	m.add(&block{kind: kindUser, text: "hello"})
-	m.add(&block{kind: kindAssistant, text: "there"})
-	m.exportTranscript()
-	if !strings.Contains(m.notice, "exported") && !strings.Contains(m.notice, "saved") {
-		t.Logf("notice = %q", m.notice)
-	}
-}
-
-func TestToggleConciseAndLean(t *testing.T) {
-	m := testModel(t)
-	m.toggleConcise()
-	if !m.settings.Concise {
-		t.Fatal("concise didn't turn on")
-	}
-	m.toggleLean()
-	if !m.settings.LeanTools {
-		t.Fatal("lean didn't turn on")
-	}
-}
-
-func TestPhoneCommandTogglesThePage(t *testing.T) {
-	m := testModel(t)
-	m.showPhone("off") // already off: harmless
-	if m.phoneOn() {
-		t.Fatal("the page turned on when asked to turn off")
-	}
-	m.cfg.Send = func(tea.Msg) {}
-	m.showPhone("on")
-	t.Cleanup(m.stopPhone)
-	if !m.phoneOn() {
-		t.Fatal("the page didn't start")
-	}
-	m.showPhone("")
-	if len(m.blocks) == 0 {
-		t.Fatal("asking again didn't print the link")
-	}
-	m.showPhone("off")
-	if m.phoneOn() {
-		t.Fatal("the page didn't stop")
-	}
-}
-
-// sameSettings compares the comparable fields; RecentModels is a slice, so the
-// struct can't be compared directly.
 func sameSettings(a, b Settings) bool {
 	ja, _ := json.Marshal(a)
 	jb, _ := json.Marshal(b)
@@ -312,10 +215,10 @@ func TestPaletteRunsEveryAction(t *testing.T) {
 	// The palette is the discoverable front door; every entry has to work and
 	// say what it does.
 	m := testModel(t)
-	m.models = []claude.ModelInfo{{Value: "openai/gpt-5.4", DisplayName: "gpt-5.4"}}
+	m.models = []backend.ModelInfo{{Value: "openai/gpt-5.4", DisplayName: "gpt-5.4"}}
 	m.openPalette()
 	all := append([]choice(nil), m.pop.list...)
-	if len(all) < 20 {
+	if len(all) < 15 {
 		t.Fatalf("the palette has only %d entries", len(all))
 	}
 	for _, c := range all {
@@ -341,7 +244,7 @@ func TestPaletteRunsEveryAction(t *testing.T) {
 
 func TestCLIChoiceDescribesACommand(t *testing.T) {
 	m := testModel(t)
-	c := m.cliChoice(claude.Command{Name: "compact", Description: "Summarise the conversation",
+	c := m.cliChoice(backend.Command{Name: "compact", Description: "Summarise the conversation",
 		ArgumentHint: "<focus>"})
 	if c.label == "" || c.value == "" {
 		t.Fatalf("choice = %+v", c)
@@ -350,7 +253,7 @@ func TestCLIChoiceDescribesACommand(t *testing.T) {
 		t.Fatalf("the command name is missing: %+v", c)
 	}
 	// A command with hidden arguments keeps its hint out of the label.
-	c2 := m.cliChoice(claude.Command{Name: "__internal", Description: "hidden"})
+	c2 := m.cliChoice(backend.Command{Name: "__internal", Description: "hidden"})
 	if c2.label == "" {
 		t.Fatalf("choice = %+v", c2)
 	}

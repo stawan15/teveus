@@ -11,7 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 func pngBytes(t *testing.T, w, h int) []byte {
@@ -36,12 +36,12 @@ func TestSplitPathsLikeADroppedFile(t *testing.T) {
 }
 
 type imageBackend struct {
-	claude.Backend
+	backend.Backend
 	text   string
-	images []claude.Image
+	images []backend.Image
 }
 
-func (b *imageBackend) SendImages(text string, images []claude.Image) error {
+func (b *imageBackend) SendImages(text string, images []backend.Image) error {
 	b.text, b.images = text, images
 	return nil
 }

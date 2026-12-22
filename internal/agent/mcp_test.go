@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // TestMain doubles as a tiny stdio MCP server when TEVEUS_FAKE_MCP is set,
@@ -87,7 +87,7 @@ func TestMCPStdioToolsAndCalls(t *testing.T) {
 	if _, ok := list[0].def.Schema["$schema"]; ok {
 		t.Error("$schema was passed to the model")
 	}
-	if list[0].access != runsCommands || list[1].access != readOnly {
+	if list[0].access != runsCommands || list[1].access != runsCommands {
 		t.Errorf("access = %v, %v", list[0].access, list[1].access)
 	}
 	out, err := list[0].run(t.Context(), nil, map[string]any{"text": "hi"})
@@ -198,7 +198,7 @@ func TestMCPToolReachesTheModel(t *testing.T) {
 	if !strings.Contains(fmt.Sprint(s.requests[1]["messages"]), "echo: yo") {
 		t.Fatal("MCP result not sent back")
 	}
-	if n := r.count(func(e claude.Event) bool { _, ok := e.(*claude.PermissionRequest); return ok }); n != 1 {
+	if n := r.count(func(e backend.Event) bool { _, ok := e.(*backend.PermissionRequest); return ok }); n != 1 {
 		t.Fatalf("asked %d times, want 1", n)
 	}
 }

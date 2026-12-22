@@ -14,7 +14,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 func TestVersions(t *testing.T) {
@@ -61,7 +61,7 @@ func runCmd(m *Model, c tea.Cmd) {
 func TestDailyUpdateCheckAsksFirst(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	hits := fakeReleases(t, "v0.3.2")
-	m := New(Config{Dark: true, Version: "0.3.1", Settings: Settings{Onboarded: true}})
+	m := New(Config{Dark: true, Version: "0.3.1", Settings: Settings{}})
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	runCmd(m, m.startupUpdateCheck())
 	if *hits != 1 || m.pop.title != "teveus 0.3.2 is available" {
@@ -100,11 +100,10 @@ func TestNoUpdateCheckWhenOffOrFromSource(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	hits := fakeReleases(t, "v9.9.9")
 	for name, cfg := range map[string]Config{
-		"turned off":     {Version: "0.3.1", Settings: Settings{Onboarded: true, NoUpdateCheck: true}},
-		"built from git": {Version: "0.3.1+dirty", Settings: Settings{Onboarded: true}},
-		"dev":            {Version: "dev", Settings: Settings{Onboarded: true}},
-		"before setup":   {Version: "0.3.1"},
-		"teveus -p":      {Version: "0.3.1", Headless: true, Settings: Settings{Onboarded: true}},
+		"turned off":     {Version: "0.3.1", Settings: Settings{NoUpdateCheck: true}},
+		"built from git": {Version: "0.3.1+dirty", Settings: Settings{}},
+		"dev":            {Version: "dev", Settings: Settings{}},
+		"teveus -p":      {Version: "0.3.1", Headless: true, Settings: Settings{}},
 	} {
 		if c := New(cfg).startupUpdateCheck(); c != nil {
 			t.Errorf("%s: checked for updates", name)
@@ -118,7 +117,7 @@ func TestNoUpdateCheckWhenOffOrFromSource(t *testing.T) {
 func TestUpToDateAndBusyStayOutOfTheWay(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	fakeReleases(t, "v0.3.1")
-	m := New(Config{Dark: true, Version: "0.3.1", Settings: Settings{Onboarded: true}})
+	m := New(Config{Dark: true, Version: "0.3.1", Settings: Settings{}})
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	runCmd(m, m.startupUpdateCheck())
 	if m.pop.open() || len(m.blocks) != 0 {
@@ -172,9 +171,6 @@ func TestSuccessfulUpdateQuits(t *testing.T) {
 	if got := m.Updated(); got != "9.9.9" {
 		t.Fatalf("Updated() = %q, want the version just installed", got)
 	}
-	if m.phone != nil {
-		t.Fatal("the phone server is still up after quitting")
-	}
 }
 
 func TestFailedUpdateKeepsRunning(t *testing.T) {
@@ -204,7 +200,7 @@ func TestInjectedMessageAppearsWhereItLanded(t *testing.T) {
 	m.add(&block{kind: kindAssistant, text: "Looking at the failures."})
 
 	// The engine says the user spoke mid-turn: show it there, between steps.
-	m.handleEvent(claude.UserMessage{Text: "also update the changelog"})
+	m.handleEvent(backend.UserMessage{Text: "also update the changelog"})
 	m.layout()
 	m.refresh()
 	view := ansi.Strip(strings.Join(m.lines, "\n"))

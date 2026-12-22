@@ -10,10 +10,9 @@ import (
 	"github.com/stawan15/teveus/internal/agent"
 )
 
-// Conversations on the Direct API engine are saved for /resume. They are
-// deleted after keepSessionsDays (30 by default, -1 keeps them), and /purge
-// deletes them and the prompt history at once. Claude Code keeps its own
-// sessions in ~/.claude; teveus leaves those alone.
+// Conversations are saved for /resume. They are deleted after
+// keepSessionsDays (30 by default, -1 keeps them), and /purge deletes them
+// and the prompt history at once.
 
 const defaultKeepDays = 30
 
@@ -38,7 +37,7 @@ func (m *Model) pruneSessions() tea.Cmd {
 
 func (m *Model) openPurge() {
 	m.openPicker("Delete teveus's saved data?", []choice{
-		{label: "Delete conversations and prompt history", desc: "saved Direct API conversations (/resume) and ↑ history · keys and settings stay",
+		{label: "Delete conversations and prompt history", desc: "saved conversations (/resume) and ↑ history · keys and settings stay",
 			run: func(m *Model) tea.Cmd {
 				err1 := os.RemoveAll(sessionDir())
 				err2 := os.Remove(filepath.Join(configDir(), "history.json"))

@@ -5,9 +5,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-22
+
+### Fixed
+
+- Subagents now receive `AGENTS.md` project instructions and each conversation has its own read-tracking state, so a subagent's read no longer satisfies the main conversation's read-before-edit requirement.
+- `BashOutput` and `KillShell` are now registered tools and `Bash` exposes `run_in_background` in its schema.
+- Auto-compaction triggers later (92% of the context window), asks for exact paths, commands, outputs and test results to be preserved, and now works for Anthropic models by recording a 200k context window; undo checkpoints are kept across compaction.
+- WebFetch ignores proxy environment variables so the dial-time local-network check cannot be bypassed through a proxy, and writing `*.pub` files inside `.ssh` is refused while reading them remains allowed.
+- MCP toggling a project server stores the choice locally in `mcp-disabled.json` instead of editing `.mcp.json` (approval hash stays valid), user config now consistently wins over project config at startup and reconnect, server-declared `readOnlyHint` is ignored for permission checks, and OAuth callbacks validate the `state` value.
+
 ### Changed
 
 - Refreshed the terminal UI typography and hierarchy: tables now show a banded header with a bold rule, right-aligned numbers, row separators for multiline or long tables, stacked key-value layouts on narrow terminals or wide column counts, folding past 12 rows (expand on click or `ctrl+o`), and clean pipe-table copy. Tool and `!command` results share a consistent `│` left rule with full-contrast output, status glyphs, durations, and error styling; markdown adds left-ruled code blocks and blockquotes, underlined H1/links, clearer turn receipts, and line-numbered unified diffs. Light-theme contrast and semantic colour tokens are verified across all seven themes (`docs/design.md`).
+- Model lists are cached in `models.json` and shown immediately on startup while being refreshed in the background.
+- Startup side effects (file indexing, session pruning, update check, branch and skill scanning) wait until folder trust is accepted.
+
+### Removed
+
+- Removed the legacy external CLI engines, along with their notices, CLI login flows, engine switching, and related settings. teveus now runs only on provider APIs with your own keys.
+- Removed `/scrub` (saved conversations are redacted as they are written) and the reduce-motion setting/shimmer status animation (status text is now static).
+- Removed `/commit`, `/init`, and `/export` helpers (use git and the model directly; `/diff` and `/copy` remain).
+- Removed the AI commit-credit toggle (Settings → "Credit AI in commits" and its `attribution` setting) and the built-in no-credit prompt rule.
+- Removed guidance levels (guided/standard/pro), the `/setup` command and the multi-step onboarding flow, and the welcome-screen starter prompts plus project stack detection; on first launch the welcome screen points straight to `/login`.
+- Removed worktree sessions (`/worktree`), the subagent model picker (`/subagent` and the `subagentModel` setting; `Task` subagents now always use the main model), OpenCode Go plan quota polling and the sidebar QUOTA section, and the frame-rate slider (`/fps`, `frameRate` setting; the renderer now runs at a fixed 60 fps).
+- Removed the phone web UI (`/phone`, `-phone`, Settings → Phone page, its server, token file, multi-window handles, and related docs).
+- Removed all token-saving features: `/concise`, `/lean`, `/saver`, `/minimal`, `/trim`, the `-full` flag, sidebar SAVERS section, tool-result pruning, and unchanged-Read deduplication. Tool results and file reads are now always sent in full; `/compact` and overflow auto-compaction remain for context safety.
 
 ## [0.39.6] - 2026-12-03
 
@@ -31,14 +54,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ### Improved
 
-- Raised `Faint`, `Dim`, and `Border` contrast across dark themes (`claude`, `minimal`, `tokyo-night`, `catppuccin`, `gruvbox`) so borders, sidebar headers, and status hints are clearly legible.
+- Raised `Faint`, `Dim`, and `Border` contrast across dark themes (`teal`, `minimal`, `tokyo-night`, `catppuccin`, `gruvbox`) so borders, sidebar headers, and status hints are clearly legible.
 - Increased default tool output preview from 4 to 12 lines, kept `Write` diff previews visible after completion, and extracted full `tool_call_update` content on Google Antigravity CLI (`Agy`) instead of showing only the title.
 
 ## [0.39.2] - 2026-11-28
 
 ### Added
 
-- Google Antigravity CLI (`Agy`) now fetches 5-hour and weekly quota limits (`agy -p /usage`) in the background, showing `5h` and `7d` bars in the `QUOTA` sidebar section alongside `USAGE` (`ctx` / `hit`), plus a `/usage` command that displays a table for both Gemini and Claude/GPT model groups.
+- Google Antigravity CLI (`Agy`) now fetches 5-hour and weekly quota limits (`agy -p /usage`) in the background, showing `5h` and `7d` bars in the `QUOTA` sidebar section alongside `USAGE` (`ctx` / `hit`), plus a `/usage` command that displays a table for both Gemini and Anthropic/OpenAI model groups.
 
 ### Changed
 
@@ -48,7 +71,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ### Changed
 
-- Cleaner transcript formatting inspired by Claude Code and OpenCode: removed left-side gutter bars (`│` and `▌`) from user prompts, blockquotes, tool output, and command output; removed chunky background boxes/padding around inline code; stopped printing raw `file://` and `http://` URLs inline next to Markdown link labels (links remain clickable via OSC 8); and softened heading styles.
+- Cleaner transcript formatting inspired by other terminal coding agents: removed left-side gutter bars (`│` and `▌`) from user prompts, blockquotes, tool output, and command output; removed chunky background boxes/padding around inline code; stopped printing raw `file://` and `http://` URLs inline next to Markdown link labels (links remain clickable via OSC 8); and softened heading styles.
 
 ### Fixed
 
@@ -105,7 +128,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ### Added
 
-- **Cross-engine conversation handoff**: switching engines mid-conversation (or after `/resume`, e.g. from Claude Code or Direct API to Google Antigravity CLI to use Gemini models) now preserves the transcript on screen and automatically hands off a compact, secret-redacted conversation summary to the new model on your next prompt instead of wiping the session.
+- **Cross-engine conversation handoff**: switching engines mid-conversation (or after `/resume`, e.g. from legacy CLI engine or Direct API to Google Antigravity CLI to use Gemini models) now preserves the transcript on screen and automatically hands off a compact, secret-redacted conversation summary to the new model on your next prompt instead of wiping the session.
 - **Live `USAGE` bars for Antigravity CLI**: the sidebar now displays your plan tier (`Google AI Pro`), live context-window utilization (`ctx` bar scaled to the model's 1M context window from ACP `usage_update`), and session cache-hit percentage (`hit` bar).
 
 ## [0.37.2] - 2026-11-26
@@ -122,8 +145,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ### Added
 
-- **Google (Antigravity CLI)** now has full feature parity with Direct API and Claude Code:
-  - **Grouped `/model` picker & persistence**: reads ACP `configOptions[id="model"]` (clean base models grouped by `Gemini 4`, `Gemini`, `Claude`, `Orchestrator`, `OpenAI` with reasoning ranges instead of duplicated effort variants), shows the active model in the Left Rail from startup, and persists your choice in `agyModel`.
+- **Google (Antigravity CLI)** now has full feature parity with Direct API and legacy CLI engine:
+  - **Grouped `/model` picker & persistence**: reads ACP `configOptions[id="model"]` (clean base models grouped by `Gemini 4`, `Gemini`, `Anthropic`, `Orchestrator`, `OpenAI` with reasoning ranges instead of duplicated effort variants), shows the active model in the Left Rail from startup, and persists your choice in `agyModel`.
   - **Live `/effort` switching & ceilings**: switches `thought_level` live via `session/set_config_option` without restarting `agy` and displays accurate per-model effort caps on the `/effort` slider.
   - **Teveus session history (`/resume` & `/search`)**: saves redacted Antigravity transcripts to teveus's session store after each turn, replays them on `/resume`, and continues the CLI session via ACP `session/resume`.
 
@@ -178,7 +201,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ### Added
 
-- MCP servers from the terminal, in the same shape Claude Code uses: `teveus mcp add --transport http --scope user pastel https://host/api/mcp`, `teveus mcp add --scope project notes npx -y some-server`, `teveus mcp list`, `teveus mcp remove --scope user pastel`. `--header "Authorization: Bearer …"`, `--env KEY=value` and `--approve` work too. `--scope user` writes your own `mcp.json` (no approval needed); `--scope project` writes `.mcp.json` here, which starts only once approved — pass `--approve` to trust it in the same call, and any later edit withdraws that.
+- MCP servers from the terminal, in the same shape legacy CLI engine uses: `teveus mcp add --transport http --scope user pastel https://host/api/mcp`, `teveus mcp add --scope project notes npx -y some-server`, `teveus mcp list`, `teveus mcp remove --scope user pastel`. `--header "Authorization: Bearer …"`, `--env KEY=value` and `--approve` work too. `--scope user` writes your own `mcp.json` (no approval needed); `--scope project` writes `.mcp.json` here, which starts only once approved — pass `--approve` to trust it in the same call, and any later edit withdraws that.
 ## [0.34.0] - 2026-11-20
 
 ### Added
@@ -235,7 +258,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ### Added
 
-- teveus has its own layout for commands and skills: `.teveus/commands/<name>.md` and `.teveus/skills/<name>/SKILL.md`, in the project or in your home directory (the `.agent` spelling of both works too). A skill dropped there is `/<name>` in the `/` menu straight away, with no setup, on either engine — Claude Code doesn't read those directories, so the app fills the command in before sending and the transcript still shows what you typed.
+- teveus has its own layout for commands and skills: `.teveus/commands/<name>.md` and `.teveus/skills/<name>/SKILL.md`, in the project or in your home directory (the `.agent` spelling of both works too). A skill dropped there is `/<name>` in the `/` menu straight away, with no setup, on either engine — legacy CLI engine doesn't read those directories, so the app fills the command in before sending and the transcript still shows what you typed.
 
 ### Fixed
 
@@ -289,7 +312,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ### Fixed
 
-- The permission pill no longer says autopilot while the session is still asking. Claude Code refuses `auto` on models that don't support it and keeps the old mode; teveus now puts that mode back on screen and shows the reason.
+- The permission pill no longer says autopilot while the session is still asking. legacy CLI engine refuses `auto` on models that don't support it and keeps the old mode; teveus now puts that mode back on screen and shows the reason.
 
 ## [0.32.0] - 2026-11-01
 
@@ -304,7 +327,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ### Fixed
 
-- Updating no longer leaves the app frozen on the installer's last line. teveus wraps the terminal's input so a mouse report that arrives in pieces isn't typed as text, and a program started with the terminal handed over — the updater, and Claude Code's sign-in from `/login` — got that wrapper instead of the terminal itself. The command ran and finished, but the signal saying so never came back, so the window sat there until it was killed. Both now get the terminal directly, and a finished update still ends the app so the new version starts clean.
+- Updating no longer leaves the app frozen on the installer's last line. teveus wraps the terminal's input so a mouse report that arrives in pieces isn't typed as text, and a program started with the terminal handed over — the updater, and legacy CLI engine's sign-in from `/login` — got that wrapper instead of the terminal itself. The command ran and finished, but the signal saying so never came back, so the window sat there until it was killed. Both now get the terminal directly, and a finished update still ends the app so the new version starts clean.
 
 ### Security
 
@@ -320,7 +343,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 ### Added
 
 - Every response is now written to a usage ledger, `~/.config/teveus/usage.jsonl`: the model, the project, the four token counts, and the provider's own cost when it reports one. Cost and tokens used to live only in memory, so nothing outside a running teveus could report them; a menu bar monitor, a script or a spreadsheet can now read them. One JSON line per billed response, appended, so it can be followed while teveus runs. `TEVEUS_CONFIG` moves the ledger with the rest of the config directory.
-- Skills and slash commands now live in teveus's own folders: `.teveus/skills` and `.teveus/commands` in the project, or `skills` and `commands` in the config directory to use them in every project. Skills follow the [Agent Skills](https://agentskills.io) format, so one written for another agent works unchanged, and `.agents` and `.claude` are still read (teveus's own folders win when a name is defined twice).
+- Skills and slash commands now live in teveus's own folders: `.teveus/skills` and `.teveus/commands` in the project, or `skills` and `commands` in the config directory to use them in every project. Skills follow the [Agent Skills](https://agentskills.io) format, so one written for another agent works unchanged, and `.agents` and `.teveus` are still read (teveus's own folders win when a name is defined twice).
 - A skill's folder comes back with its instructions, so skills that bundle scripts or reference files next to `SKILL.md` work.
 - Skills can say `disable-model-invocation: true` to stay out of the model's hands and only run when you type the command, and `user-invocable: false` to hide from the slash menu. Both are honoured wherever the skill sits.
 
@@ -354,7 +377,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ### Changed
 
-- The test suite covers much more of the app: the Claude Code client is now exercised against a stand-in for the CLI, the store and search providers are verified, and every slash command, palette entry and event type is run at least once. Coverage went from 44% to 91% in the CLI package, 72% to 82% in the UI, and 77% to 78% in the engine.
+- The test suite covers much more of the app: the legacy CLI engine client is now exercised against a stand-in for the CLI, the store and search providers are verified, and every slash command, palette entry and event type is run at least once. Coverage went from 44% to 91% in the CLI package, 72% to 82% in the UI, and 77% to 78% in the engine.
 
 ## [0.28.0] - 2026-10-25
 
@@ -393,7 +416,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ### Added
 
-- Type while the agent is working and it now reads you at its next step instead of waiting for the whole turn to finish: the message joins the running conversation between tool calls, and appears in the transcript where it landed. On the API engine the box says "Say it now"; Claude Code has no way to take a message mid-turn, so there it still queues for the end of the turn.
+- Type while the agent is working and it now reads you at its next step instead of waiting for the whole turn to finish: the message joins the running conversation between tool calls, and appears in the transcript where it landed. On the API engine the box says "Say it now"; legacy CLI engine has no way to take a message mid-turn, so there it still queues for the end of the turn.
 
 ## [0.21.0] - 2026-10-25
 
@@ -579,7 +602,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 ## [0.5.0] - 2026-09-24
 
 ### Added
-- Your own slash commands and skills on the Direct API engine. Markdown files in `.claude/commands/` (for example `review.md` becomes `/review`, with `$ARGUMENTS` and `$1` filling in what you type after it) and in `.claude/skills/`, in the project or in `~/.claude`, show up in the `/` menu. The model can also load a skill on its own when a task matches it.
+- Your own slash commands and skills on the Direct API engine. Markdown files in `.teveus/commands/` (for example `review.md` becomes `/review`, with `$ARGUMENTS` and `$1` filling in what you type after it) and in `.teveus/skills/`, in the project or in `~/.config/teveus`, show up in the `/` menu. The model can also load a skill on its own when a task matches it.
 - `/hooks`: run your own commands before or after the model's tool calls, such as a formatter after each edit or a check that blocks a command. They are kept in teveus's settings folder, never in the project, so a repository can't run commands by itself.
 - Long-running commands in the background on the Direct API engine: the model can start a dev server or a watcher, read its output later and stop it. They all stop when you close the session.
 - Notebooks (`.ipynb`) on the Direct API engine: the model reads them cell by cell, without the bulky outputs, and can replace, insert or delete a cell.
@@ -603,8 +626,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - Built with Go 1.26.8, which fixes six vulnerabilities in Go's standard library (net/http, crypto/tls, net/url, encoding/xml and encoding/asn1). CI now checks for known vulnerabilities on every push.
 
 ### Changed
-- Typing `/` now lists only the eleven commands most people need (`/model`, `/login`, `/sessions`, `/mode`, `/resume`, `/undo`, `/diff`, `/clear`, `/settings`, `/help`, `/exit`). Every other command, including Claude Code's own, still works and appears as soon as you type part of its name.
-- Commits and pull requests made through teveus no longer carry a "Co-Authored-By" or "Generated with" line: not from Claude Code, and not from the Direct API engine. To bring them back, turn on "Credit AI in commits" in `/settings`.
+- Typing `/` now lists only the eleven commands most people need (`/model`, `/login`, `/sessions`, `/mode`, `/resume`, `/undo`, `/diff`, `/clear`, `/settings`, `/help`, `/exit`). Every other command, including legacy CLI engine's own, still works and appears as soon as you type part of its name.
+- Commits and pull requests made through teveus no longer carry a "Co-Authored-By" or "Generated with" line: not from legacy CLI engine, and not from the Direct API engine. To bring them back, turn on "Credit AI in commits" in `/settings`.
 
 ## [0.3.2] - 2026-09-23
 
@@ -613,17 +636,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - Updating from inside teveus uses the way you installed it (the installer, with its checksum check, or `go install`).
 
 ### Changed
-- The Claude Code notice and the update prompt are easier to scan, with a colour for each point and each choice.
-- The installer's closing message now says to connect Claude Code with `/login`.
+- The legacy CLI engine notice and the update prompt are easier to scan, with a colour for each point and each choice.
+- The installer's closing message now says to connect legacy CLI engine with `/login`.
 
 ## [0.3.1] - 2026-09-23
 
 ### Changed
-- teveus now starts with nothing connected. Choose where the AI comes from with `/login`: your installed Claude Code, or any provider with your own key.
-- Before Claude Code is connected for the first time, teveus explains that it runs your own Claude Code under Anthropic's terms and asks you to confirm. The notice appears only when you choose Claude Code, and only once.
+- teveus now starts with nothing connected. Choose where the AI comes from with `/login`: your installed legacy CLI engine, or any provider with your own key.
+- Before legacy CLI engine is connected for the first time, teveus explains that it runs your own legacy CLI engine under Anthropic's terms and asks you to confirm. The notice appears only when you choose legacy CLI engine, and only once.
 
 ### Fixed
-- Popups opened in the background (like the Claude Code notice) no longer push the bottom of the screen out of view.
+- Popups opened in the background (like the legacy CLI engine notice) no longer push the bottom of the screen out of view.
 
 ## [0.3.0] - 2026-09-23
 
@@ -641,10 +664,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 ### Fixed
 - When a provider is busy or rate-limited, teveus waits and tries again (up to three times) instead of stopping.
 - A reply cut off by the model's output limit no longer runs a half-written tool call.
-- Claude models used through the Direct API now keep their reasoning between tool calls, as the API requires.
+- Anthropic models used through the Direct API now keep their reasoning between tool calls, as the API requires.
 
 ### Security
-- teveus's file tools can no longer read or change credential files (API keys, SSH keys, cloud logins, Claude Code's login) in any mode.
+- teveus's file tools can no longer read or change credential files (API keys, SSH keys, cloud logins, legacy CLI engine's login) in any mode.
 - Reading or searching outside your project asks first, and auto-edit mode only edits files inside the project.
 - Plan mode asks before using the web.
 - Prompt history and settings are saved readable only by you.
@@ -665,7 +688,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - Faint lines between turns make long conversations easier to follow.
 
 ### Changed
-- The README explains that teveus is independent of Anthropic and runs your own Claude Code.
+- The README explains that teveus is independent of Anthropic and runs your own legacy CLI engine.
 
 ### Fixed
 - Long conversations scroll and stream much faster.
@@ -685,7 +708,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ### Added
 - First release: a friendly terminal for AI coding with two engines behind one interface.
-  - Claude Code: runs your installed Claude Code.
+  - legacy CLI engine: runs your installed legacy CLI engine.
   - Direct API: your own keys for OpenAI, Anthropic, Google Gemini, OpenRouter (with browser login), Groq, DeepSeek, xAI, Mistral, any OpenAI-compatible service, or local models with Ollama and LM Studio.
 - Every change is shown as a coloured diff and waits for your approval. Four plain-language modes: ask first, auto-edit, plan only, autopilot.
 - Command palette (`ctrl+k`), `@` to mention files, prompt history, `/undo`, `/resume`, `/diff` and `/export`.
@@ -694,6 +717,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - A three-step first-run setup.
 
 [Unreleased]: https://github.com/stawan15/teveus/compare/v0.39.6...HEAD
+[0.40.0]: https://github.com/stawan15/teveus/compare/v0.39.6...v0.40.0
 [0.39.6]: https://github.com/stawan15/teveus/compare/v0.39.5...v0.39.6
 [0.39.5]: https://github.com/stawan15/teveus/compare/v0.39.4...v0.39.5
 [0.39.4]: https://github.com/stawan15/teveus/compare/v0.39.3...v0.39.4

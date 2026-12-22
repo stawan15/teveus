@@ -8,7 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // testModel is a Model with a size, a temp config dir, and a backend that does
@@ -18,8 +18,8 @@ func testModel(t *testing.T) *Model {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	m := New(Config{Dark: true})
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	m.engine, m.client = "api", &tabBackend{ch: make(chan claude.Event, 8)}
-	// Commands like /export write into the project folder, so point it at a
+	m.engine, m.client = "api", &tabBackend{ch: make(chan backend.Event, 8)}
+	// Commands write inside the project folder, so point it at a
 	// temp dir: a test must never leave files in the repository.
 	m.cwd = t.TempDir()
 	return m
@@ -52,44 +52,12 @@ func TestTogglesFlipAndSaySo(t *testing.T) {
 
 func TestCycleModeWalksTheList(t *testing.T) {
 	m := testModel(t)
-	m.engine = "claude" // no backend restart
 	m.mode = modes[0]
 	for i := 1; i <= len(modes); i++ {
 		m.cycleMode()
 		if want := modes[i%len(modes)]; m.mode != want {
 			t.Fatalf("after %d cycles: %q, want %q", i, m.mode, want)
 		}
-	}
-}
-
-// A mode the CLI refuses (auto is not available on every model) must not
-// leave the pill claiming a mode the session isn't running.
-func TestRefusedModeGoesBackOnScreen(t *testing.T) {
-	m := testModel(t)
-	m.mode = "default"
-	m.setMode("auto")
-	m.handleEvent(claude.ControlResult{Tag: "mode", Error: "auto mode unavailable for this model"})
-	if m.mode != "default" {
-		t.Fatalf("mode after a refused switch: %q, want default", m.mode)
-	}
-	if !strings.Contains(m.notice, "auto mode unavailable") {
-		t.Fatalf("the refusal wasn't shown: %q", m.notice)
-	}
-}
-
-func TestTrimAsksForTheDiffOrTheProject(t *testing.T) {
-	m := testModel(t)
-	b := &captureBackend{tabBackend: tabBackend{ch: make(chan claude.Event)}}
-	m.client = b
-
-	m.trim("")
-	if len(b.sent) != 1 || !strings.Contains(b.sent[0], "uncommitted changes") {
-		t.Fatalf("trim sent %v", b.sent)
-	}
-	m.busy = false
-	m.trim("all")
-	if len(b.sent) != 2 || !strings.Contains(b.sent[1], "whole project") {
-		t.Fatalf("trim all sent %v", b.sent)
 	}
 }
 
@@ -157,7 +125,7 @@ func TestFileChoicesFindsProjectFiles(t *testing.T) {
 
 func TestOpenArgPickerOffersTheCommandOptions(t *testing.T) {
 	m := testModel(t)
-	m.openArgPicker(claude.Command{Name: "model", ArgumentHint: "<name> [free|fast]"}, []string{"a", "b"})
+	m.openArgPicker(backend.Command{Name: "model", ArgumentHint: "<name> [free|fast]"}, []string{"a", "b"})
 	if m.pop.mode != popPicker {
 		t.Fatalf("popup = %v", m.pop.mode)
 	}
@@ -294,20 +262,6 @@ func TestSetEffortSavesAndRestarts(t *testing.T) {
 	}
 }
 
-func TestSetMinimalLevels(t *testing.T) {
-	m := testModel(t)
-	for _, lvl := range []string{"off", "lite", "full", "strict"} {
-		m.setMinimal(lvl)
-		want := lvl
-		if lvl == "off" {
-			want = ""
-		}
-		if m.settings.MinimalCode != want {
-			t.Errorf("setMinimal(%q) = %q", lvl, m.settings.MinimalCode)
-		}
-	}
-}
-
 func TestHistoryIsSavedAndBounded(t *testing.T) {
 	m := testModel(t)
 	for i := 0; i < historyMax+20; i++ {
@@ -395,10 +349,10 @@ func TestSaveHistoryKeepsNewestFirst(t *testing.T) {
 
 func TestResultTextFlattensABlock(t *testing.T) {
 	// A tool_result's content is either a string or a list; both flatten.
-	if got := (claude.ContentBlock{Content: []byte(`"plain"`)}).ResultText(); got != "plain" {
+	if got := (backend.ContentBlock{Content: []byte(`"plain"`)}).ResultText(); got != "plain" {
 		t.Fatalf("string content = %q", got)
 	}
-	list := claude.ContentBlock{Content: []byte(`[{"type":"text","text":"one"},{"type":"text","text":"two"}]`)}
+	list := backend.ContentBlock{Content: []byte(`[{"type":"text","text":"one"},{"type":"text","text":"two"}]`)}
 	if got := list.ResultText(); !strings.Contains(got, "one") || !strings.Contains(got, "two") {
 		t.Fatalf("list content = %q", got)
 	}

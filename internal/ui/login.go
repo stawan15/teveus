@@ -2,11 +2,8 @@ package ui
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"os/exec"
 	"strings"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -14,68 +11,11 @@ import (
 )
 
 type loginResultMsg struct {
-	claude bool // the Claude subscription login finished
-	p      agent.Provider
-	cred   agent.Credential
-	n      int
-	err    error
-	save   bool
-}
-
-// claudeAuthMsg reports whether the claude CLI is logged in to a Claude
-// subscription; that login is what the Claude Code engine uses.
-type claudeAuthMsg struct {
-	loggedIn bool
-	method   string
-	email    string
-}
-
-func checkClaudeAuth(bin string) tea.Cmd {
-	return func() tea.Msg {
-		if bin == "" {
-			bin = "claude"
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		out, err := exec.CommandContext(ctx, bin, "auth", "status").Output()
-		var st struct {
-			LoggedIn   bool   `json:"loggedIn"`
-			AuthMethod string `json:"authMethod"`
-			Email      string `json:"email"`
-		}
-		if err != nil || json.Unmarshal(out, &st) != nil {
-			return claudeAuthMsg{}
-		}
-		return claudeAuthMsg{loggedIn: st.LoggedIn, method: st.AuthMethod, email: st.Email}
-	}
-}
-
-// useSubscription switches to the Claude Code engine, running Claude Code's
-// own sign-in first if needed. Anthropic doesn't let third-party apps offer
-// Claude.ai login or touch Claude.ai credentials, but a user may sign in to
-// the unmodified Claude Code with their own plan; that is all teveus does.
-// See "Anthropic's terms" in CLAUDE.md before changing anything here.
-func (m *Model) useSubscription() tea.Cmd {
-	if !m.claudeConfirmed() {
-		m.askClaudeNotice(func(m *Model) tea.Cmd { return m.useSubscription() })
-		return nil
-	}
-	if m.claudeAuth.loggedIn {
-		cmd := m.setEngine("claude")
-		m.note("using Claude Code, signed in as "+m.claudeAuth.email+" · /model to pick Opus", true)
-		return cmd
-	}
-	bin := m.cfg.Claude.Binary
-	if bin == "" {
-		bin = "claude"
-	}
-	m.note("opening Anthropic's Claude Code sign-in…", true)
-	return execInTerminal(exec.Command(bin, "auth", "login"), func(err error) tea.Msg {
-		if err != nil {
-			return loginResultMsg{err: fmt.Errorf("claude login: %w", err), claude: true}
-		}
-		return loginResultMsg{claude: true}
-	})
+	p    agent.Provider
+	cred agent.Credential
+	n    int
+	err  error
+	save bool
 }
 
 // hasAPICredentials reports whether any API provider has a saved or
@@ -140,19 +80,7 @@ func (m *Model) openLogin(arg string) tea.Cmd {
 		}
 	}
 	s := m.store()
-	sub := "runs your installed Claude Code · you sign in through Anthropic"
-	subLabel := "Claude Code (your Claude account)"
-	if m.claudeAuth.loggedIn {
-		sub = "✓ logged in as " + m.claudeAuth.email + " · uses the Claude Code engine"
-		subLabel = "● " + subLabel
-	}
-	cs := []choice{
-		{label: subLabel, value: "claude", desc: sub,
-			run: func(m *Model) tea.Cmd { return m.useSubscription() }},
-		{label: "Google (Antigravity CLI)", value: "antigravity",
-			desc: "runs your installed agy · you sign in with Google · not made or endorsed by Google",
-			run:  func(m *Model) tea.Cmd { return m.setEngine("antigravity") }},
-	}
+	var cs []choice
 	for _, p := range agent.Providers {
 		p := p
 		status, ok := providerStatus(s, p)
@@ -170,7 +98,7 @@ func (m *Model) openLogin(arg string) tea.Cmd {
 		if ok {
 			label = "● " + label
 		}
-		cs = append(cs, choice{label: label, value: p.ID, desc: status + " · web search for the Direct API engine", group: "Web search",
+		cs = append(cs, choice{label: label, value: p.ID, desc: status + " · web search", group: "Web search",
 			run: func(m *Model) tea.Cmd { m.keyInput(p); return nil }})
 	}
 	m.openPicker("Connect a provider", cs, 0)
@@ -280,15 +208,6 @@ func verify(p agent.Provider, cred agent.Credential, save bool) tea.Cmd {
 }
 
 func (m *Model) handleLogin(r loginResultMsg) tea.Cmd {
-	if r.claude {
-		if r.err != nil {
-			m.add(&block{kind: kindError, text: r.err.Error()})
-			m.refresh()
-			return nil
-		}
-		m.claudeAuth.loggedIn = true
-		return tea.Batch(checkClaudeAuth(m.cfg.Claude.Binary), m.setEngine("claude"))
-	}
 	if r.err != nil {
 		m.add(&block{kind: kindError, text: fmt.Sprintf("Couldn't connect to %s: %v", r.p.Name, r.err)})
 		m.refresh()
@@ -302,7 +221,7 @@ func (m *Model) handleLogin(r loginResultMsg) tea.Cmd {
 		}
 	}
 	if r.p.IsSearch() {
-		m.note("✓ "+r.p.Name+" connected · the Direct API engine can search the web", true)
+		m.note("✓ "+r.p.Name+" connected · web search is ready", true)
 		if eng, ok := m.client.(*agent.Engine); ok {
 			eng.Reload()
 		}
@@ -312,11 +231,15 @@ func (m *Model) handleLogin(r loginResultMsg) tea.Cmd {
 	return m.providersChanged()
 }
 
-// providersChanged refreshes the API engine's models, switching to it if
-// the user just connected their first provider from the Claude engine.
+// providersChanged refreshes the API engine's models, starting the engine
+// after the user connects their first provider.
 func (m *Model) providersChanged() tea.Cmd {
 	if m.engine != "api" {
-		return m.setEngine("api")
+		m.engine = "api"
+		if m.model == "" {
+			m.model = m.settings.APIModel
+		}
+		return m.start("")
 	}
 	if eng, ok := m.client.(*agent.Engine); ok {
 		m.promptedModel = false

@@ -12,7 +12,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stawan15/teveus/internal/agent"
-	"github.com/stawan15/teveus/internal/claude"
 )
 
 // engineModel is a Model driving a real agent.Engine, which several commands
@@ -62,18 +61,6 @@ func TestShowMCPOnTheAPiEngineListsServers(t *testing.T) {
 	}
 	if !strings.Contains(text, "mcp.json") {
 		t.Fatalf("it doesn't say where to add servers: %q", text)
-	}
-}
-
-func TestShowMCPOnClaudeCodeGoesToTheCLI(t *testing.T) {
-	// The CLI runs its own servers, so /mcp is forwarded as a prompt.
-	m := testModel(t)
-	m.engine = "claude"
-	b := &captureBackend{tabBackend: tabBackend{ch: make(chan claude.Event)}}
-	m.client = b
-	m.showMCP()
-	if len(b.sent) != 1 || b.sent[0] != "/mcp" {
-		t.Fatalf("sent %v, want the command forwarded", b.sent)
 	}
 }
 
@@ -170,14 +157,6 @@ func TestUndoWithNothingToUndo(t *testing.T) {
 	if !strings.Contains(strings.ToLower(m.notice), "nothing") {
 		t.Fatalf("notice = %q", m.notice)
 	}
-	// And it says where it works at all.
-	cm := testModel(t)
-	cm.engine = "claude"
-	cm.client = &tabBackend{ch: make(chan claude.Event)}
-	cm.undo()
-	if !strings.Contains(cm.notice, "/undo works on the Direct API engine") {
-		t.Fatalf("claude-code message = %q", cm.notice)
-	}
 }
 
 func TestShowPermissionsWithNoRulesSaysHowToAddOne(t *testing.T) {
@@ -222,58 +201,17 @@ func TestShowPermissionsAddsAndRemovesARule(t *testing.T) {
 	}
 }
 
-func TestShowPermissionsOnClaudeCodeForwardsTheCommand(t *testing.T) {
-	m := testModel(t)
-	m.engine = "claude"
-	b := &captureBackend{tabBackend: tabBackend{ch: make(chan claude.Event)}}
-	m.client = b
-	m.showPermissions("allow Bash(ls:*)")
-	if len(b.sent) != 1 || !strings.Contains(b.sent[0], "/permissions") {
-		t.Fatalf("sent %v", b.sent)
-	}
-}
-
 func TestHeadlessReportsWhenNothingIsConnected(t *testing.T) {
 	// -p with no engine returns an explanation instead of hanging.
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	var out, errOut strings.Builder
-	cfg := Config{Headless: true, Dark: true, Engine: ""}
+	cfg := Config{Headless: true, Dark: true}
 	err := RunHeadless(cfg, "say hi", false, &out, &errOut)
 	if err == nil {
 		t.Fatalf("no error with nothing connected (stdout %q)", out.String())
 	}
-	if !strings.Contains(err.Error(), "engine") {
+	if !strings.Contains(err.Error(), "connected") {
 		t.Fatalf("error doesn't say how to fix it: %v", err)
-	}
-}
-
-func TestHeadlessNotesTheClaudeCodeTerms(t *testing.T) {
-	// On the Claude engine it says what it is about to run, once.
-	t.Setenv("TEVEUS_CONFIG", t.TempDir())
-	var out, errOut strings.Builder
-	cfg := Config{Headless: true, Dark: true, Engine: "claude"}
-	_ = RunHeadless(cfg, "say hi", false, &out, &errOut)
-	if !strings.Contains(errOut.String(), "note:") {
-		t.Fatalf("no notice on stderr: %q", errOut.String())
-	}
-}
-
-func TestMigrateOldConfigMovesThePreviousName(t *testing.T) {
-	base := t.TempDir()
-	old, dir := filepath.Join(base, "claude-tui"), filepath.Join(base, "teveus")
-	os.MkdirAll(old, 0o755)
-	os.WriteFile(filepath.Join(old, "settings.json"), []byte(`{"theme":"dark"}`), 0o644)
-
-	migrateOldConfig(old, dir)
-	if _, err := os.Stat(filepath.Join(dir, "settings.json")); err != nil {
-		t.Fatalf("settings weren't moved: %v", err)
-	}
-	// It never overwrites a folder that already exists.
-	other := t.TempDir()
-	os.WriteFile(filepath.Join(other, "old.json"), []byte("{}"), 0o644)
-	migrateOldConfig(other, dir)
-	if _, err := os.Stat(filepath.Join(dir, "old.json")); err == nil {
-		t.Fatal("an existing config dir was overwritten")
 	}
 }
 

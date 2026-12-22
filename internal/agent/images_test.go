@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 func TestUserImagesReachBothProtocols(t *testing.T) {
-	msgs := []Message{{Role: "user", Text: "what is this", Images: []claude.Image{{MediaType: "image/png", Data: []byte("PNG")}}}}
+	msgs := []Message{{Role: "user", Text: "what is this", Images: []backend.Image{{MediaType: "image/png", Data: []byte("PNG")}}}}
 	oa, _ := json.Marshal(openaiMessages(msgs))
 	if !strings.Contains(string(oa), `"image_url":{"url":"data:image/png;base64,UE5H"}`) {
 		t.Fatalf("openai: %s", oa)

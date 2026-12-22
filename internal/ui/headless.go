@@ -8,8 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/stawan15/teveus/internal/agent"
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // HeadlessResult is what "teveus -p" reports, as JSON with -json.
@@ -28,23 +27,17 @@ type HeadlessResult struct {
 	Denied       []string `json:"denied_tools,omitempty"`
 }
 
-// RunHeadless sends one prompt without the UI, with the same engine and
-// savers as the app, and prints the reply (or JSON with asJSON). Tool calls
+// RunHeadless sends one prompt without the UI, using the same engine as the
+// app, and prints the reply (or JSON with asJSON). Tool calls
 // that would need approval are denied: pick -mode acceptEdits or auto to let
 // them run.
 func RunHeadless(cfg Config, prompt string, asJSON bool, stdout, stderr io.Writer) error {
 	cfg.Headless = true
 	m := New(cfg)
-	if m.engine == "claude" && !m.settings.ClaudeNotice {
-		fmt.Fprintln(stderr, "note: "+claudeNotice)
-	}
-	if m.engine == "antigravity" && !m.settings.AgyNotice {
-		fmt.Fprintln(stderr, "note: "+agyNotice)
-	}
 	if m.engine == "" {
-		return errors.New("nothing is connected: pass -engine claude, -engine antigravity, or -engine api with -model provider/model")
+		return errors.New("nothing is connected: set a provider key or run teveus once and use /login")
 	}
-	m.start(m.cfg.Claude)
+	m.start(cfg.Resume)
 	if m.client == nil {
 		for _, b := range m.blocks {
 			if b.kind == kindError {
@@ -55,21 +48,14 @@ func RunHeadless(cfg Config, prompt string, asJSON bool, stdout, stderr io.Write
 	}
 	defer m.client.Close()
 	start := time.Now()
-	res := HeadlessResult{Engine: m.engine, Model: m.model}
-	// A command or skill from teveus's own layouts is filled in here for
-	// Claude Code, exactly as the interactive app does it.
-	if m.engine != "api" {
-		if expanded, ok := agent.ExpandOwn(m.cwd, configDir(), prompt); ok {
-			prompt = expanded
-		}
-	}
+	res := HeadlessResult{Engine: "api", Model: m.model}
 	if err := m.client.Send(prompt); err != nil {
 		return err
 	}
 	var text strings.Builder
 	timeout := time.After(30 * time.Minute)
 	for {
-		var ev claude.Event
+		var ev backend.Event
 		var ok bool
 		select {
 		case ev, ok = <-m.client.Events():
@@ -80,11 +66,11 @@ func RunHeadless(cfg Config, prompt string, asJSON bool, stdout, stderr io.Write
 			return errors.New("the engine stopped before finishing")
 		}
 		switch e := ev.(type) {
-		case claude.Init:
+		case backend.Init:
 			if e.Model != "" {
 				res.Model = e.Model
 			}
-		case claude.AssistantMessage:
+		case backend.AssistantMessage:
 			if e.Parent != "" {
 				continue
 			}
@@ -94,15 +80,15 @@ func RunHeadless(cfg Config, prompt string, asJSON bool, stdout, stderr io.Write
 					text.WriteString(b.Text)
 				}
 			}
-		case *claude.PermissionRequest:
+		case *backend.PermissionRequest:
 			res.Denied = append(res.Denied, e.ToolName)
 			fmt.Fprintf(stderr, "denied %s: it needs approval (run with -mode acceptEdits or -mode auto)\n", e.ToolName)
 			m.client.Deny(e, "This run is non-interactive and the user didn't allow this tool. Continue without it, or say what you'd need.")
-		case claude.Exited:
+		case backend.Exited:
 			if !e.Requested {
 				return errors.New("the engine exited unexpectedly")
 			}
-		case claude.Result:
+		case backend.Result:
 			res.IsError = e.IsError
 			res.CostUSD = e.CostUSD
 			res.InputTokens = e.Usage.InputTokens

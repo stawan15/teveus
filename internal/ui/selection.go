@@ -490,6 +490,8 @@ func cleanCopiedTable(lines []string) []string {
 			i = j
 			continue
 		}
+		// Check whether row dividers (├...┤) are used so wrapped lines in a
+		// multi-line row merge cleanly into one pipe-table row.
 		hasRowDiv := false
 		hasHeaderDiv := false
 		for _, l := range run {

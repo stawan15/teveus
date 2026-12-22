@@ -9,7 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 func TestCSIKeys(t *testing.T) {
@@ -71,7 +71,7 @@ func TestShiftEnterInsertsNewline(t *testing.T) {
 }
 
 type sendBackend struct {
-	claude.Backend
+	backend.Backend
 	sent []string
 }
 

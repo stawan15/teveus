@@ -14,8 +14,8 @@ import (
 // WebFetch is a tool the model calls with a URL it chose, so the URL is
 // untrusted input: a page it read can tell it to fetch
 // http://169.254.169.254/latest/meta-data/iam/security-credentials/ (cloud
-// metadata), a router's admin page on 192.168.1.1, or teveus's own phone page
-// on 127.0.0.1:8787. None of that is the open web, so it is refused unless the
+// metadata), a router's admin page on 192.168.1.1, or a local admin panel on
+// 127.0.0.1:8080. None of that is the open web, so it is refused unless the
 // user turned local fetching on with WebFetchLocal.
 
 // allowLocalFetch is set from settings; it is a package variable so the tool
@@ -127,7 +127,10 @@ func fetchClient() *http.Client {
 			return checkFetchURL(req.Context(), req.URL)
 		},
 		Transport: &http.Transport{
-			Proxy: http.ProxyFromEnvironment,
+			// Empty means no proxy: a proxy would make the dialer's Control
+			// check see the proxy's public IP instead of the target's real
+			// address, letting a request slip past the local-network guard.
+			Proxy: nil,
 			DialContext: (&net.Dialer{
 				Timeout:   10 * time.Second,
 				KeepAlive: 30 * time.Second,

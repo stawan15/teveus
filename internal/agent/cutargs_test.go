@@ -3,7 +3,7 @@ package agent
 import (
 	"encoding/json"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -40,7 +40,7 @@ func TestCutToolArgumentsSayWhatHappened(t *testing.T) {
 	// guessing why Read did nothing.
 	var told string
 	for _, ev := range r.events {
-		tr, ok := ev.(claude.ToolResults)
+		tr, ok := ev.(backend.ToolResults)
 		if !ok {
 			continue
 		}

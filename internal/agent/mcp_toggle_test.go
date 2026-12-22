@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -116,18 +117,57 @@ func TestMCPToggleProjectScope(t *testing.T) {
 	}
 	defer m.close()
 
-	if err := m.setEnabled("p", false); err != nil {
-		t.Fatal(err)
-	}
-	proj, _, err := readMCPFile(filepath.Join(cwd, ".mcp.json"))
+	rawBefore, err := os.ReadFile(filepath.Join(cwd, ".mcp.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !proj["p"].Disabled {
-		t.Error("the project file wasn't updated")
+	if err := m.setEnabled("p", false); err != nil {
+		t.Fatal(err)
+	}
+	rawAfter, err := os.ReadFile(filepath.Join(cwd, ".mcp.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(rawBefore) != string(rawAfter) {
+		t.Error("toggling a project server modified .mcp.json")
+	}
+	if !m.trusted(rawAfter) {
+		t.Error("approval was lost after toggling a project server")
+	}
+	if !loadProjectDisabled(cfgDir, cwd)["p"] {
+		t.Error("the local toggle wasn't saved")
 	}
 	if cfgs, _ := UserMCPConfig(cfgDir); len(cfgs) != 0 {
 		t.Errorf("the user's file gained %+v", cfgs)
+	}
+}
+
+// User config wins over project config consistently at startup and reconnect.
+func TestMCPUserConfigWinsOverProjectConfig(t *testing.T) {
+	cfgDir, cwd := t.TempDir(), t.TempDir()
+	writeMCP(t, filepath.Join(cfgDir, "mcp.json"), map[string]MCPConfig{
+		"dup": {Type: "http", URL: "https://user.example/mcp", Disabled: true},
+	})
+	writeMCP(t, filepath.Join(cwd, ".mcp.json"), map[string]MCPConfig{
+		"dup": {Type: "http", URL: "https://project.example/mcp"},
+	})
+	m := newMCPManager(cwd, cfgDir)
+	if err := m.approve(); err != nil {
+		t.Fatal(err)
+	}
+	m.start(true)
+	defer m.close()
+	cfg, ok, scope := m.configFor("dup")
+	if !ok || scope != "user" || cfg.URL != "https://user.example/mcp" {
+		t.Fatalf("configFor = %+v %v %q", cfg, ok, scope)
+	}
+	for _, st := range m.status() {
+		if st.Name == "dup" && (st.Scope != "user" || !st.Disabled) {
+			t.Fatalf("status = %+v", st)
+		}
+	}
+	if len(m.servers) != 0 {
+		t.Fatalf("project server overrode the disabled user server: %+v", m.servers)
 	}
 }
 

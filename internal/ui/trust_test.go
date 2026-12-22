@@ -9,8 +9,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-
-	"github.com/stawan15/teveus/internal/claude"
 )
 
 func TestFolderTrust(t *testing.T) {
@@ -40,7 +38,7 @@ func TestFolderTrust(t *testing.T) {
 func TestUntrustedFolderAsksFirst(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	cwd := t.TempDir()
-	m := New(Config{Dark: true, AskTrust: true, Onboard: true, Engine: "api", Claude: claude.Options{Cwd: cwd}})
+	m := New(Config{Dark: true, AskTrust: true, Cwd: cwd})
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m.Init()
 	if m.client != nil || m.pop.title != "Do you trust this folder?" {
@@ -49,13 +47,8 @@ func TestUntrustedFolderAsksFirst(t *testing.T) {
 	if v := strings.Join(strings.Fields(ansi.Strip(m.View())), " "); !strings.Contains(v, "Yes, I trust this folder") || !strings.Contains(v, "No, exit") {
 		t.Fatalf("question not shown:\n%s", v)
 	}
-	// First-run setup waits for the answer, then opens.
-	m.Update(claudeAuthMsg{})
-	if m.pop.title != "Do you trust this folder?" {
-		t.Fatalf("setup jumped in: %q", m.pop.title)
-	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	if !FolderTrusted(cwd) || !strings.HasPrefix(m.pop.title, "Welcome to teveus") {
+	if !FolderTrusted(cwd) || m.pop.open() {
 		t.Fatalf("trusted=%v popup=%q", FolderTrusted(cwd), m.pop.title)
 	}
 }
@@ -63,7 +56,7 @@ func TestUntrustedFolderAsksFirst(t *testing.T) {
 func TestDecliningTrustExits(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	cwd := t.TempDir()
-	m := New(Config{Dark: true, AskTrust: true, Claude: claude.Options{Cwd: cwd}})
+	m := New(Config{Dark: true, AskTrust: true, Cwd: cwd})
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m.Init()
 	m.Update(tea.KeyMsg{Type: tea.KeyDown})

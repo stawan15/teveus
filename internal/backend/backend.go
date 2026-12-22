@@ -1,8 +1,8 @@
-package claude
+// Package backend defines the contract between the UI and the engine.
+package backend
 
-// Backend is an agent engine the UI can drive. The Claude Code CLI (Client)
-// is one; internal/agent is teveus's own engine that calls provider
-// APIs directly with the user's keys.
+// Backend is the engine the UI drives: internal/agent calls provider APIs
+// directly with the user's keys.
 type Backend interface {
 	Events() <-chan Event
 	Send(text string) error
@@ -17,8 +17,7 @@ type Backend interface {
 
 // Injector is a backend that can take a message into the turn that is running,
 // so it reaches the model at its next step instead of waiting for the turn to
-// finish. The Claude Code CLI has no way to do this, so only tooks that drive
-// their own loop offer it.
+// finish.
 type Injector interface {
 	Inject(text string) error
 }
@@ -28,5 +27,3 @@ type Image struct {
 	MediaType string // image/png, image/jpeg, image/gif or image/webp
 	Data      []byte
 }
-
-var _ Backend = (*Client)(nil)

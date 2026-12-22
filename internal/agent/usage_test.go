@@ -9,16 +9,16 @@ import (
 	"time"
 )
 
-// The ledger is read by other programs (the claude-monitor app), so the field
+// The ledger is read by other programs (a monitor app), so the field
 // names and shape are a contract: this test pins both.
 func TestUsageRecordShape(t *testing.T) {
 	dir := t.TempDir()
 	e := &Engine{
 		opts:    Options{Cwd: "/Users/me/app", ConfigDir: dir},
 		session: "api-abc",
-		model:   "anthropic/claude-sonnet-5",
+		model:   "anthropic/sonnet-5",
 	}
-	e.recordUsage("claude-sonnet-5", Usage{Input: 12, Output: 340, CacheRead: 29570, CacheWrite: 9140, Cost: 0.0342}, false)
+	e.recordUsage("sonnet-5", Usage{Input: 12, Output: 340, CacheRead: 29570, CacheWrite: 9140, Cost: 0.0342}, false)
 
 	b, err := os.ReadFile(UsagePath(dir))
 	if err != nil {
@@ -38,7 +38,7 @@ func TestUsageRecordShape(t *testing.T) {
 			t.Errorf("missing key %q", k)
 		}
 	}
-	if m["provider"] != "anthropic" || m["project"] != "app" || m["model"] != "claude-sonnet-5" {
+	if m["provider"] != "anthropic" || m["project"] != "app" || m["model"] != "sonnet-5" {
 		t.Errorf("unexpected values: %v", m)
 	}
 	if _, err := time.Parse(time.RFC3339Nano, m["time"].(string)); err != nil {

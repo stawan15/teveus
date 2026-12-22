@@ -49,13 +49,13 @@ func TestLoadCustom(t *testing.T) {
 	root := t.TempDir()
 	os.Mkdir(filepath.Join(root, ".git"), 0o755)
 	sub := filepath.Join(root, "pkg")
-	writeFile(t, filepath.Join(root, ".claude/commands/review.md"), "---\ndescription: \"Review it\"\nargument-hint: [file]\n---\n\nLook at $ARGUMENTS.\n")
-	writeFile(t, filepath.Join(root, ".claude/commands/git/sync.md"), "# Sync branches\nRun git fetch.")
-	writeFile(t, filepath.Join(root, ".claude/skills/pdf/SKILL.md"), "---\nname: pdf\ndescription: Work with PDFs\n---\nUse pdftotext.")
-	writeFile(t, filepath.Join(root, ".claude/commands/empty.md"), "---\ndescription: x\n---\n")
-	writeFile(t, filepath.Join(root, ".claude/commands/compact.md"), "must not shadow the built-in")
+	writeFile(t, filepath.Join(root, ".agents/commands/review.md"), "---\ndescription: \"Review it\"\nargument-hint: [file]\n---\n\nLook at $ARGUMENTS.\n")
+	writeFile(t, filepath.Join(root, ".agents/commands/git/sync.md"), "# Sync branches\nRun git fetch.")
+	writeFile(t, filepath.Join(root, ".agents/skills/pdf/SKILL.md"), "---\nname: pdf\ndescription: Work with PDFs\n---\nUse pdftotext.")
+	writeFile(t, filepath.Join(root, ".agents/commands/empty.md"), "---\ndescription: x\n---\n")
+	writeFile(t, filepath.Join(root, ".agents/commands/compact.md"), "must not shadow the built-in")
 
-	got := loadCustom(sub, "") // found from a subdirectory, like CLAUDE.md
+	got := loadCustom(sub, "") // found from a subdirectory, like AGENTS.md
 	names := map[string]customCmd{}
 	for _, c := range got {
 		names[c.name] = c
@@ -69,7 +69,7 @@ func TestLoadCustom(t *testing.T) {
 	if c := names["git:sync"]; c.description != "Sync branches" {
 		t.Errorf("git:sync = %+v", c)
 	}
-	if c := names["pdf"]; !c.skill || !c.modelRuns || !c.listed || c.dir != filepath.Join(root, ".claude/skills/pdf") {
+	if c := names["pdf"]; !c.skill || !c.modelRuns || !c.listed || c.dir != filepath.Join(root, ".agents/skills/pdf") {
 		t.Errorf("pdf = %+v", c)
 	}
 	if !strings.Contains(skillsPrompt(got), "- pdf: Work with PDFs") {
@@ -78,13 +78,13 @@ func TestLoadCustom(t *testing.T) {
 }
 
 // teveus reads its own .teveus directories first, then the neutral .agents
-// layout of the Agent Skills standard, then Claude Code's .claude.
+// layout of the Agent Skills standard.
 func TestCustomDirsInOrder(t *testing.T) {
 	isolateHome(t)
 	root := t.TempDir()
 	os.Mkdir(filepath.Join(root, ".git"), 0o755)
 	cfg := t.TempDir()
-	for _, dir := range []string{".teveus", ".agents", ".claude"} {
+	for _, dir := range []string{".teveus", ".agents"} {
 		writeFile(t, filepath.Join(root, dir, "commands", "same.md"), "# "+dir)
 	}
 	writeFile(t, filepath.Join(root, ".agents", "skills", "neutral", "SKILL.md"), "---\ndescription: Neutral\n---\nDo it.")
@@ -136,7 +136,7 @@ func TestSkillInvocationFlags(t *testing.T) {
 }
 
 // teveus's own layouts (.teveus and its neutral .agent spelling) are read too,
-// and win over ".claude" (which belongs to another tool) on the same name.
+// and win over the shared .agents layout on the same name.
 func TestLoadCustomReadsOwnLayout(t *testing.T) {
 	isolateHome(t)
 	root := t.TempDir()
@@ -144,8 +144,8 @@ func TestLoadCustomReadsOwnLayout(t *testing.T) {
 	writeFile(t, filepath.Join(root, ".agent/skills/review/SKILL.md"), "---\ndescription: My review\n---\nCheck every hunk.")
 	writeFile(t, filepath.Join(root, ".agent/commands/plan.md"), "Plan for $ARGUMENTS.")
 	writeFile(t, filepath.Join(root, ".teveus/commands/ship.md"), "Ship it.")
-	writeFile(t, filepath.Join(root, ".claude/skills/review/SKILL.md"), "---\ndescription: Claude's review\n---\nRead the diff.")
-	writeFile(t, filepath.Join(root, ".claude/commands/legacy.md"), "Old one.")
+	writeFile(t, filepath.Join(root, ".agents/skills/review/SKILL.md"), "---\ndescription: Shared review\n---\nRead the diff.")
+	writeFile(t, filepath.Join(root, ".agents/commands/legacy.md"), "Old one.")
 
 	got := loadCustom(root, "")
 	names := map[string]customCmd{}
@@ -163,7 +163,7 @@ func TestLoadCustomReadsOwnLayout(t *testing.T) {
 	}
 	// A CLI engine can't read these layouts, so the app expands them itself.
 	if _, ok := ExpandOwn(root, "", "/legacy"); ok {
-		t.Error("ExpandOwn reached into .claude")
+		t.Error("ExpandOwn reached into shared .agents layout")
 	}
 	if out, ok := ExpandOwn(root, "", "/plan next week"); !ok || out != "Plan for next week." {
 		t.Errorf("ExpandOwn = %q, %v", out, ok)
@@ -179,7 +179,7 @@ func TestCustomCommandReachesModel(t *testing.T) {
 	srv := httptest.NewServer(s.handler(t, `{"data":[]}`))
 	defer srv.Close()
 	r, dir := startEngine(t, "custom", Credential{BaseURL: srv.URL}, "custom/m", "default")
-	writeFile(t, filepath.Join(dir, ".claude/commands/greet.md"), "Say hello to $ARGUMENTS.")
+	writeFile(t, filepath.Join(dir, ".teveus/commands/greet.md"), "Say hello to $ARGUMENTS.")
 	r.e.Send("/greet Ada")
 	r.until(true)
 
@@ -191,11 +191,11 @@ func TestCustomCommandReachesModel(t *testing.T) {
 func TestSkillTool(t *testing.T) {
 	isolateHome(t)
 	dir := t.TempDir()
-	writeFile(t, filepath.Join(dir, ".claude/skills/pdf/SKILL.md"), "---\ndescription: PDFs\n---\nUse pdftotext.")
+	writeFile(t, filepath.Join(dir, ".agents/skills/pdf/SKILL.md"), "---\ndescription: PDFs\n---\nUse pdftotext.")
 	out, err := skillTool(dir, "").run(context.TODO(), nil, map[string]any{"skill": "pdf"})
 	// The directory comes with the instructions, so a skill can point at the
 	// scripts bundled next to its SKILL.md.
-	if want := "Directory: " + filepath.Join(dir, ".claude/skills/pdf"); err != nil || !strings.HasPrefix(out, want+"\n\n") || !strings.HasSuffix(out, "Use pdftotext.") {
+	if want := "Directory: " + filepath.Join(dir, ".agents/skills/pdf"); err != nil || !strings.HasPrefix(out, want+"\n\n") || !strings.HasSuffix(out, "Use pdftotext.") {
 		t.Fatalf("Skill = %q, %v", out, err)
 	}
 	if _, err := skillTool(dir, "").run(context.TODO(), nil, map[string]any{"skill": "nope"}); err == nil {

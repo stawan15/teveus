@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 func TestHTMLText(t *testing.T) {
@@ -126,20 +126,20 @@ func TestTaskRunsANestedSubagent(t *testing.T) {
 	}
 	// Its tool calls are nested under the Task call, and its report is the
 	// Task result the main loop sees.
-	nested := r.count(func(e claude.Event) bool { m, ok := e.(claude.AssistantMessage); return ok && m.Parent == "task_1" })
+	nested := r.count(func(e backend.Event) bool { m, ok := e.(backend.AssistantMessage); return ok && m.Parent == "task_1" })
 	if nested != 2 {
 		t.Fatalf("nested assistant messages = %d", nested)
 	}
 	if !strings.Contains(fmt.Sprint(s.requests[3]["messages"]), "LoadConfig is in cfg.go:1.") {
 		t.Fatal("report didn't reach the main conversation")
 	}
-	if n := r.count(func(e claude.Event) bool { _, ok := e.(*claude.PermissionRequest); return ok }); n != 0 {
+	if n := r.count(func(e backend.Event) bool { _, ok := e.(*backend.PermissionRequest); return ok }); n != 0 {
 		t.Fatalf("read-only subagent asked %d times", n)
 	}
 }
 
-func TestOpenRouterMarksCacheForClaude(t *testing.T) {
-	for model, want := range map[string]bool{"anthropic/claude-sonnet-5": true, "google/gemini-3.5-flash": true, "openai/gpt-5.4": false} {
+func TestOpenRouterMarksCacheForAnthropic(t *testing.T) {
+	for model, want := range map[string]bool{"anthropic/sonnet-5": true, "google/gemini-3.5-flash": true, "openai/gpt-5.4": false} {
 		msgs := []map[string]any{{"role": "system", "content": "sys"}, {"role": "user", "content": "hi"}}
 		if explicitCache(model) {
 			markCache(msgs[0])

@@ -17,7 +17,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/stawan15/teveus/internal/agent"
-	"github.com/stawan15/teveus/internal/claude"
 )
 
 type harness struct {
@@ -146,7 +145,7 @@ func TestUndoResumeAndShell(t *testing.T) {
 		`{"choices":[{"delta":{"content":"Made new.txt."}}]}`,
 	}
 
-	h := newHarness(t, Config{Claude: claude.Options{Cwd: dir, Model: "custom/m1", PermissionMode: "acceptEdits"}, Dark: true, Engine: "api"})
+	h := newHarness(t, Config{Cwd: dir, Model: "custom/m1", Mode: "acceptEdits", Dark: true})
 	h.until("ready", func() bool { return h.m.sessionID != "" && len(h.m.models) > 0 })
 	h.typ("make new.txt")
 	h.enter()
@@ -187,7 +186,7 @@ func TestUndoResumeAndShell(t *testing.T) {
 	id := h.m.sessionID
 	h.m.client.Close()
 
-	h2 := newHarness(t, Config{Claude: claude.Options{Cwd: dir, Model: "custom/m1"}, Dark: true, Engine: "api"})
+	h2 := newHarness(t, Config{Cwd: dir, Model: "custom/m1", Dark: true})
 	h2.until("ready", func() bool { return h2.m.sessionID != "" })
 	h2.typ("/resume")
 	h2.enter()
@@ -227,7 +226,7 @@ func TestRewindToEarlierTurn(t *testing.T) {
 		`{"choices":[{"delta":{"content":"Made second.txt."}}]}`,
 	}
 
-	h := newHarness(t, Config{Claude: claude.Options{Cwd: dir, Model: "custom/m1", PermissionMode: "acceptEdits"}, Dark: true, Engine: "api"})
+	h := newHarness(t, Config{Cwd: dir, Model: "custom/m1", Mode: "acceptEdits", Dark: true})
 	h.until("ready", func() bool { return h.m.sessionID != "" && len(h.m.models) > 0 })
 
 	h.typ("first prompt")
@@ -326,7 +325,7 @@ func TestRewindToEarlierTurn(t *testing.T) {
 	h.m.client.Close()
 }
 
-func TestDiffAndClaudeSessionReplay(t *testing.T) {
+func TestGitDiff(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	home := isolateHome(t)
 	dir := filepath.Join(home, "proj")
@@ -338,37 +337,8 @@ func TestDiffAndClaudeSessionReplay(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("hi"), 0o644)
 
-	// a Claude Code session file for this folder
-	pdir := claudeProjectDir(dir)
-	os.MkdirAll(pdir, 0o755)
-	lines := []string{
-		`{"type":"user","message":{"role":"user","content":"<command-name>/clear</command-name>"}}`,
-		`{"type":"user","message":{"role":"user","content":"fix the login bug"}}`,
-		`{"type":"assistant","message":{"model":"claude-opus-5-5","content":[{"type":"text","text":"Looking."},{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls"}}]}}`,
-		`{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"a.txt"}]}}`,
-		`{"type":"assistant","isSidechain":true,"message":{"content":[{"type":"text","text":"subagent noise"}]}}`,
-		`{"type":"assistant","message":{"content":[{"type":"text","text":"Fixed it."}]}}`,
-	}
-	os.WriteFile(filepath.Join(pdir, "sess-1.jsonl"), []byte(strings.Join(lines, "\n")), 0o600)
-
-	ss := listClaudeSessions(dir)
-	if len(ss) != 1 || ss[0].title != "fix the login bug" || ss[0].model != "claude-opus-5-5" {
-		t.Fatalf("sessions = %+v", ss)
-	}
-	m := New(Config{Claude: claude.Options{Cwd: dir}, Dark: true})
+	m := New(Config{Cwd: dir, Dark: true})
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	m.replayClaude(ss[0].path)
-	m.refresh()
-	view := plain(m.View())
-	for _, want := range []string{"fix the login bug", "Looking.", "Bash", "Fixed it."} {
-		if !strings.Contains(view, want) {
-			t.Fatalf("replay missing %q:\n%s", want, view)
-		}
-	}
-	if strings.Contains(view, "subagent noise") || strings.Contains(view, "command-name") {
-		t.Fatalf("replay shows noise:\n%s", view)
-	}
-
 	msg := m.gitDiff()()
 	if d, ok := msg.(diffMsg); !ok || !strings.Contains(string(d), "a.txt") {
 		t.Fatalf("diff = %#v", msg)
@@ -385,7 +355,7 @@ func TestRewindReviewWithoutFileChanges(t *testing.T) {
 		`{"choices":[{"delta":{"content":"Only talked."}}]}`,
 	}
 
-	h := newHarness(t, Config{Claude: claude.Options{Cwd: dir, Model: "custom/m1", PermissionMode: "acceptEdits"}, Dark: true, Engine: "api"})
+	h := newHarness(t, Config{Cwd: dir, Model: "custom/m1", Mode: "acceptEdits", Dark: true})
 	h.until("ready", func() bool { return h.m.sessionID != "" && len(h.m.models) > 0 })
 	h.typ("first prompt")
 	h.enter()

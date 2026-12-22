@@ -50,7 +50,10 @@ func (c *anthropicClient) Models(ctx context.Context) ([]Model, error) {
 	}
 	var ms []Model
 	for _, d := range out.Data {
-		ms = append(ms, Model{ID: d.ID, Name: d.DisplayName})
+		// Anthropic's models endpoint does not report a context window; use
+		// the conservative default so auto-compaction still runs before an
+		// overflow error.
+		ms = append(ms, Model{ID: d.ID, Name: d.DisplayName, Context: 200000})
 	}
 	return ms, nil
 }

@@ -16,7 +16,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stawan15/teveus/internal/agent"
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 const sidebarWidth = 32
@@ -100,7 +100,7 @@ func (m *Model) refresh() {
 	// drawn from and still say the same thing. A cache with no blocks holds
 	// only the head (the welcome text), which the first block replaces.
 	c := m.tc
-	keep := c.width == width && c.level == m.level() && c.expand == m.r.expand &&
+	keep := c.width == width && c.expand == m.r.expand &&
 		c.theme == theme.Name && len(c.blocks) <= cut &&
 		(len(c.blocks) > 0 || len(m.blocks) == 0)
 	for i := 0; keep && i < len(c.blocks); i++ {
@@ -127,7 +127,7 @@ func (m *Model) refresh() {
 		if i == cut {
 			saved = true
 			next = prefixCache{nLines: len(lines), nStarts: len(starts), rest: rest,
-				width: width, level: m.level(), expand: m.r.expand, theme: theme.Name}
+				width: width, expand: m.r.expand, theme: theme.Name}
 		}
 		if i > 0 {
 			// Proximity: consecutive tool calls sit together, turns breathe.
@@ -137,7 +137,7 @@ func (m *Model) refresh() {
 			case m.blocks[i].kind == kindUser:
 				// Generous breathing room opens a new human turn without extra clutter.
 				sep = "\n\n\n"
-			case (m.blocks[i-1].kind == kindTool && m.blocks[i].kind == kindTool) || m.level() == "pro":
+			case m.blocks[i-1].kind == kindTool && m.blocks[i].kind == kindTool:
 				sep = "\n"
 			}
 			lines, rest = appendText(lines, rest, sep, gutter)
@@ -162,7 +162,7 @@ func (m *Model) refresh() {
 	}
 	if !saved {
 		next = prefixCache{nLines: len(lines), nStarts: len(starts), rest: rest,
-			width: width, level: m.level(), expand: m.r.expand, theme: theme.Name}
+			width: width, expand: m.r.expand, theme: theme.Name}
 	}
 	next.blocks = append(m.tc.blocks[:base], m.blocks[base:cut]...)
 	// The unterminated line and the blank line the transcript ends with are
@@ -173,9 +173,6 @@ func (m *Model) refresh() {
 	m.vp.SetLines(m.lines)
 	if follow {
 		m.vp.GotoBottom()
-	}
-	if m.phone != nil {
-		m.phone.snapshot(m)
 	}
 }
 
@@ -368,7 +365,6 @@ func (m *Model) bottomFitted() string {
 type headerKey struct {
 	w      int
 	sideW  int
-	engine string
 	cwd    string
 	branch string
 	model  string
@@ -394,18 +390,13 @@ func (m *Model) header() string {
 	if m.settings.Effort != "" {
 		eff, _ = m.effortInUse()
 	}
-	key := headerKey{w: m.w, sideW: m.sideW, engine: m.engine, cwd: m.cwd, branch: m.branch, model: m.model, effort: eff, theme: theme.Name, agents: m.activeSubagents()}
+	key := headerKey{w: m.w, sideW: m.sideW, cwd: m.cwd, branch: m.branch, model: m.model, effort: eff, theme: theme.Name, agents: m.activeSubagents()}
 	if m.headerCache != "" && key == m.headerKeyUsed {
 		return m.headerCache
 	}
 	brand := " " + sAccent.Render("✦") + " " + sBold.Render("teveus")
-	switch m.engine {
-	case "claude":
-		brand += " " + chip("Claude", cAccent)
-	case "api":
+	if m.engine == "api" {
 		brand += " " + chip("API", cAccent2)
-	case "antigravity":
-		brand += " " + chip("Agy", cBlue)
 	}
 	if m.sideW > 0 {
 		// Left header carries brand, cwd, branch, active subagents and model
@@ -494,24 +485,13 @@ func (m *Model) headerRule() string {
 	return m.ruleCache
 }
 
-func (m *Model) level() string {
-	if m.settings.Level == "" {
-		return "standard"
-	}
-	return m.settings.Level
-}
-
 func (m *Model) welcome(width int) string {
 	var lines []string
-	greeting := "Quiet speed. Minimal tokens."
-	if p := m.project; p.language != "" && p.name != "" && p.name != "." {
-		greeting = "What should we build in " + truncate(p.name, max(width-36, 8)) + " today?"
-	}
-	if m.engine == "api" && m.model != "" && m.sideW == 0 {
+	greeting := "Fast, grounded, precise."
+	if m.engine != "" && m.model != "" && m.sideW == 0 {
 		greeting += sFaint.Render("  ·  " + shortModel(m.model))
 	}
 	if m.vp.Height >= 15 && width >= 46 {
-		// Swiss-editorial architectural monogram beside spaced wordmark.
 		emblem := lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(cAccent).
@@ -528,103 +508,16 @@ func (m *Model) welcome(width int) string {
 		}
 		lines = append(lines, sDim.Render(greeting))
 	}
-
-	// Auto-detected project stack chips (Law of Similarity + immediate context).
-	var stack []string
-	if m.project.language != "" {
-		stack = append(stack, chip(m.project.language, cBlue))
-	}
-	if m.project.test != "" {
-		stack = append(stack, chip(m.project.test, cGreen))
-	}
-	if m.branch != "" {
-		stack = append(stack, chip("⎇ "+m.branch, cAccent2))
-	}
-	if len(stack) > 0 && width >= 44 {
-		row := strings.Join(stack, sFaint.Render(" · "))
-		if ansi.StringWidth(row) <= width-2 {
-			lines = append(lines, "", row)
-		}
-	}
 	lines = append(lines, "")
-
 	if m.engine == "" {
-		// Nothing runs until the user chooses where the AI comes from.
 		lines = append(lines, sText.Render("Connect an AI to start:  ")+keycap("/login"), "")
 	}
-
-	if m.level() == "pro" {
-		lines = append(lines, sFaint.Render("? help  ·  ctrl+k palette  ·  /saver presets  ·  /settings"))
-		return m.center(width, lines)
-	}
-
-	// 2x2 Bento starter grid on wide desktop terminals (distinctive editorial
-	// layout), framed Quick Start card on medium widths, compact list on tiny screens.
-	starters := m.starterList()
-	if width >= 82 && m.vp.Height >= 19 && len(starters) >= 4 {
-		cardW := min((width-4)/2, 42)
-		inner := cardW - 4
-		bento := func(i int, text string) string {
-			num := chip(fmt.Sprint(i+1), cAccent)
-			arrow := sFaint.Render("→")
-			topGap := max(inner-ansi.StringWidth(num)-ansi.StringWidth(arrow), 1)
-			top := num + strings.Repeat(" ", topGap) + arrow
-			wrapped := strings.Split(ansi.Wrap(termSafe(text), inner, ""), "\n")
-			l1, l2 := "", ""
-			if len(wrapped) > 0 {
-				l1 = truncate(wrapped[0], inner)
-			}
-			if len(wrapped) > 1 {
-				l2 = truncate(wrapped[1], inner)
-			}
-			body := top + "\n" + sText.Render(l1) + "\n" + sText.Render(l2)
-			return lipgloss.NewStyle().
-				Border(lipgloss.RoundedBorder()).
-				BorderForeground(cBorder).
-				Padding(0, 1).
-				Width(cardW - 2).
-				Render(body)
-		}
-		row1 := lipgloss.JoinHorizontal(lipgloss.Top, bento(0, starters[0]), "  ", bento(1, starters[1]))
-		row2 := lipgloss.JoinHorizontal(lipgloss.Top, bento(2, starters[2]), "  ", bento(3, starters[3]))
-		lines = append(lines, row1, row2, sFaint.Render("Press 1–4 to pick a card, or type your own prompt"), "")
-	} else if width >= 54 && m.vp.Height >= 19 {
-		cardW := min(width-4, 70)
-		inner := cardW - 4
-		var cardRows []string
-		cardRows = append(cardRows, sDim.Bold(true).Render("QUICK START"))
-		for i, s := range starters {
-			num := chip(fmt.Sprint(i+1), cAccent)
-			txt := truncate(s, max(inner-8, 8))
-			gap := max(inner-ansi.StringWidth(num)-2-ansi.StringWidth(txt)-2, 1)
-			cardRows = append(cardRows, num+"  "+sText.Render(txt)+strings.Repeat(" ", gap)+sFaint.Render("→"))
-		}
-		cardRows = append(cardRows, "", sFaint.Render("Press 1–4 to start, or type your own prompt"))
-		card := lipgloss.NewStyle().
-			Border(lipgloss.RoundedBorder()).
-			BorderForeground(cBorder).
-			Padding(0, 1).
-			Width(cardW - 2).
-			Render(strings.Join(cardRows, "\n"))
-		lines = append(lines, card, "")
-	} else {
-		var rows []string
-		for i, s := range starters {
-			num := chip(fmt.Sprint(i+1), cAccent)
-			rows = append(rows, num+"  "+sText.Render(truncate(s, max(width-8, 8))))
-		}
-		lines = append(lines, lipgloss.JoinVertical(lipgloss.Left, rows...), "")
-	}
-
 	if width >= 64 {
 		lines = append(lines, hints("ctrl+k", "palette", "@", "files", "/", "commands", "shift+tab", "mode"))
-		lines = append(lines, sFaint.Render("? all shortcuts   ·   /saver token presets   ·   ctrl+b rail"))
+		lines = append(lines, sFaint.Render("? all shortcuts   ·   ctrl+b rail"))
 	} else {
 		lines = append(lines, hints("ctrl+k", "palette", "@", "files"))
 		lines = append(lines, sFaint.Render("? shortcuts   ·   /settings"))
-	}
-	if m.level() == "guided" {
-		lines = append(lines, "", sFaint.Render("Type a request in plain words and press enter. Every change asks first."))
 	}
 	return m.center(width, lines)
 }
@@ -661,7 +554,6 @@ func (m *Model) sidebar(height int) string {
 			}
 		}
 	}
-	savLabel := m.saverLabel()
 	subActive, subToks := 0, 0
 	subLastStep := ""
 	for _, sub := range m.subagents {
@@ -678,29 +570,15 @@ func (m *Model) sidebar(height int) string {
 	}
 	key := sideKey{
 		height: height, sideW: sideW, model: m.model, mode: m.mode,
-		engine: m.engine, cost: m.cost, tokIn: m.tokIn, tokOut: m.tokOut,
+		cost: m.cost, tokIn: m.tokIn, tokOut: m.tokOut,
 		tokCache: m.tokCache, turnIn: m.turnIn, turnOut: m.turnOut,
 		lastTurnCost: m.lastTurnCost,
 		context:      m.context, contextMax: m.contextMax, planTier: m.planTier,
 		busy: m.busy, perms: len(m.perms),
 		queue: len(m.queue), tasks: len(m.tasks), todos: len(m.todos),
 		sessionID: m.sessionID, cwd: m.cwd, branch: m.branch,
-		five: m.fiveHour != nil, seven: m.sevenDay != nil, month: m.monthly != nil,
-		fiveUtil: func() float64 {
-			if m.fiveHour != nil {
-				return m.fiveHour.Utilization
-			}
-			return 0
-		}(),
-		sevenUtil: func() float64 {
-			if m.sevenDay != nil {
-				return m.sevenDay.Utilization
-			}
-			return 0
-		}(),
-		theme: theme.Name, saver: savLabel, effort: m.settings.Effort,
+		theme: theme.Name, effort: m.settings.Effort,
 		skills: m.skillCount, mcpActive: mcpActive, mcpTools: mcpTools,
-		projLang: m.project.language, projTest: m.project.test,
 		blocks: len(m.blocks), subCount: len(m.subagents), subActive: subActive,
 		subToks: subToks, subStep: subLastStep, touchedSig: touchedSig,
 	}
@@ -755,14 +633,14 @@ func (m *Model) sidebar(height int) string {
 		s = append(s, kv("effort", v))
 	}
 	liveIn, liveOut, liveCache := m.tokIn+m.turnIn, m.tokOut+m.turnOut, m.tokCache+m.turnCache
-	if m.engine != "api" || m.cost > 0 {
+	if m.cost > 0 {
 		costVal := sText.Render(fmt.Sprintf("$%.3f", m.cost))
 		if m.lastTurnCost > 0 && m.lastTurnCost < m.cost {
 			costVal += sFaint.Render(fmt.Sprintf(" +%.3f", m.lastTurnCost))
 		}
 		s = append(s, kv("cost", costVal))
 	}
-	if liveIn+liveOut > 0 || (m.engine == "api" && m.cost == 0) {
+	if liveIn+liveOut > 0 || m.cost == 0 {
 		tokVal := sText.Render(truncate("↑"+fmtTokens(liveIn)+" · ↓"+fmtTokens(liveOut), max(w-7, 4)))
 		s = append(s, kv("tokens", tokVal))
 		if liveCache > 0 && liveIn > 0 {
@@ -778,7 +656,7 @@ func (m *Model) sidebar(height int) string {
 			ctxLimit = float64(m.contextMax)
 		}
 		frac := float64(m.context) / ctxLimit
-		if m.context > contextWarn || frac >= 0.75 {
+		if frac >= 0.75 {
 			ctxCol = sYellow
 		}
 		right := ctxCol.Render(fmt.Sprintf("%.1fk", float64(m.context)/1000)) + sFaint.Render(fmt.Sprintf(" %2.0f%%", min(frac*100, 100)))
@@ -863,39 +741,6 @@ func (m *Model) sidebar(height int) string {
 		}
 	}
 
-	// Compact Token Savers row: 1 crisp line instead of stacked boxes.
-	if savLabel == "off" || savLabel == "off (-full)" {
-		section("SAVERS", sFaint.Render("/saver"))
-		s = append(s, kv("preset", sDim.Render(savLabel)))
-	} else {
-		saveTag := ""
-		if m.settings.LeanTools && (m.engine == "claude" || m.engine == "api") {
-			saveTag = sGreen.Render("-lean")
-			if m.engine == "claude" {
-				saveTag = sGreen.Render("-2.2k/req")
-			}
-		}
-		section("SAVERS", saveTag)
-		var chips []string
-		for _, it := range strings.Split(savLabel, " · ") {
-			chips = append(chips, softPill(it, cDiffAdd, cGreen))
-		}
-		row := ""
-		for _, ch := range chips {
-			if row != "" && ansi.StringWidth(row)+1+ansi.StringWidth(ch) > w {
-				s = append(s, row)
-				row = ""
-			}
-			if row != "" {
-				row += " "
-			}
-			row += ch
-		}
-		if row != "" {
-			s = append(s, row)
-		}
-	}
-
 	// Goal gradient: a visible finish line keeps a long task legible.
 	tasks := m.tasks
 	if len(tasks) == 0 {
@@ -915,18 +760,6 @@ func (m *Model) sidebar(height int) string {
 		}
 	}
 
-	if m.fiveHour != nil || m.sevenDay != nil || m.monthly != nil {
-		section("QUOTA", "")
-		if m.fiveHour != nil {
-			s = append(s, usageLineCompact("5h", m.fiveHour, w)...)
-		}
-		if m.sevenDay != nil {
-			s = append(s, usageLineCompact("7d", m.sevenDay, w)...)
-		}
-		if m.monthly != nil {
-			s = append(s, usageLineCompact("30d", m.monthly, w)...)
-		}
-	}
 	if m.planTier != "" || m.contextMax > 0 {
 		section("USAGE", sFaint.Render(truncate(m.planTier, max(w-7, 4))))
 		ctxLimit := 200000.0
@@ -975,13 +808,6 @@ func (m *Model) sidebar(height int) string {
 		if m.branch != "" {
 			ws = append(ws, kv("git", sAccent2.Render("⎇ "+truncate(m.branch, max(w-7, 4)))))
 		}
-		if m.project.language != "" {
-			stack := m.project.language
-			if m.project.test != "" {
-				stack += " · " + m.project.test
-			}
-			ws = append(ws, kv("stack", sText.Render(truncate(stack, max(w-7, 4)))))
-		}
 		if mcpActive > 0 {
 			ws = append(ws, kv("mcp", sText.Render(fmt.Sprintf("%d active", mcpActive))))
 		}
@@ -1009,18 +835,15 @@ func (m *Model) sidebar(height int) string {
 // sideKey is what the sidebar depends on: everything its sections print.
 type sideKey struct {
 	height, sideW, perms, queue, tasks, todos    int
-	model, mode, engine                          string
+	model, mode                                  string
 	cost, lastTurnCost                           float64
 	tokIn, tokOut, tokCache, context, contextMax int
 	planTier                                     string
 	turnIn, turnOut                              int
 	busy                                         bool
 	sessionID, cwd, branch                       string
-	five, seven, month                           bool
-	fiveUtil, sevenUtil                          float64
-	theme, saver, effort                         string
+	theme, effort                                string
 	skills, mcpActive, mcpTools, blocks          int
-	projLang, projTest                           string
 	subCount, subActive, subToks                 int
 	subStep, touchedSig                          string
 }
@@ -1035,19 +858,6 @@ func todoTasks(input map[string]any) []task {
 		out = append(out, task{subject: content, status: status})
 	}
 	return out
-}
-
-// usageLineCompact keeps the Left Rail airy: shows reset time only when a
-// quota window is getting tight (>= 70%), avoiding 3 repetitive timestamp rows.
-func usageLineCompact(name string, win *claude.Window, w int) []string {
-	label := fmt.Sprintf("%-3s ", name)
-	pct := fmt.Sprintf(" %3.0f%%", win.Utilization*100)
-	barW := max(w-len(label)-len(pct), 4)
-	lines := []string{sDim.Render(label) + bar(win.Utilization, barW) + sText.Render(pct)}
-	if win.ResetsAt > 0 && win.Utilization >= 0.70 {
-		lines = append(lines, sFaint.Render("    resets "+time.Unix(win.ResetsAt, 0).Format("Mon 15:04")))
-	}
-	return lines
 }
 
 func (m *Model) bottomView() string {
@@ -1170,7 +980,7 @@ func (m *Model) inputView() string {
 // permDiffVisible reports whether the diff for this Edit/Write permission
 // request is already visible right above the bottom prompt, so permView can
 // stay compact instead of showing the same diff twice.
-func (m *Model) permDiffVisible(p *claude.PermissionRequest) bool {
+func (m *Model) permDiffVisible(p *backend.PermissionRequest) bool {
 	if m.permFullDiff || p.ToolUseID == "" || !m.vp.AtBottom() {
 		return false
 	}
@@ -1298,10 +1108,7 @@ func (m *Model) statusBar() string {
 		left = sAccent.Render(" ›") + sDim.Render(" choose")
 		right = hints("↑↓", "select", "enter", "run", "esc", "close")
 	case m.busy:
-		phase := shimmer(m.phase+"…", m.frame)
-		if m.settings.ReduceMotion {
-			phase = sAccent.Render(m.phase + "…")
-		}
+		phase := sAccent.Render(m.phase + "…")
 		left = " " + sAccent.Render(m.r.spin) + " " + phase +
 			sLabel.Render("  "+fmtDur(time.Since(m.turnStart)))
 		if active := m.activeSubagents(); active > 0 {
@@ -1317,9 +1124,6 @@ func (m *Model) statusBar() string {
 	default:
 		// Distinct ✦ ready avoids repeating a second ● dot directly under ● ask first.
 		left = sAccent.Render(" ✦") + sDim.Render(" ready")
-		if pw >= 76 && m.engine != "" {
-			left += sFaint.Render(" · " + engineLabel(m.engine))
-		}
 		if pw >= 84 && m.lastTurnIn+m.lastTurnOut > 0 {
 			left += sFaint.Render(" · last ↑" + fmtTokens(m.lastTurnIn) + " ↓" + fmtTokens(m.lastTurnOut))
 		}
@@ -1357,30 +1161,6 @@ func (m *Model) spendLine() string {
 	return here
 }
 
-// shimmer paints text with a bright band sweeping across it using the
-// three theme-aware templates pre-baked in styles.go (applyTheme).
-func shimmer(s string, frame int) string {
-	runes := []rune(s)
-	pos := frame%(len(runes)+10) - 3
-	var sb strings.Builder
-	sb.Grow(len(s) * 6)
-	for i, r := range runes {
-		d := i - pos
-		if d < 0 {
-			d = -d
-		}
-		if d >= 3 {
-			sb.WriteRune(r)
-			continue
-		}
-		sh := shimmerShades[d]
-		sb.WriteString(sh[:strings.Index(sh, "\x00")])
-		sb.WriteRune(r)
-		sb.WriteString(sh[strings.Index(sh, "\x00")+1:])
-	}
-	return sb.String()
-}
-
 func shortPath(p string) string {
 	if home, err := os.UserHomeDir(); err == nil && strings.HasPrefix(p, home) {
 		p = "~" + strings.TrimPrefix(p, home)
@@ -1393,7 +1173,7 @@ func shortPath(p string) string {
 
 var modelDate = regexp.MustCompile(`-\d{8}$`)
 
-// shortModel turns "claude-haiku-4-5-20251001" into "haiku-4-5".
+// shortModel turns "gemini-3.5-flash-20251001" into "gemini-3.5-flash".
 func shortModel(id string) string {
-	return modelDate.ReplaceAllString(strings.TrimPrefix(id, "claude-"), "")
+	return modelDate.ReplaceAllString(id, "")
 }

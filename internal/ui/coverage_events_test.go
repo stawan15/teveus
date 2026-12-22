@@ -9,7 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // TestHandleEventCoversEveryEventType drives the transcript with one of each
@@ -18,83 +18,75 @@ import (
 // than be silently dropped.
 func TestHandleEventCoversEveryEventType(t *testing.T) {
 	m := testModel(t)
-	m.client = &tabBackend{ch: make(chan claude.Event, 8)}
+	m.client = &tabBackend{ch: make(chan backend.Event, 8)}
 
 	cases := []struct {
 		name  string
-		event claude.Event
+		event backend.Event
 		check func(*testing.T)
 	}{
-		{"ready", claude.Ready{Models: []claude.ModelInfo{{Value: "openai/gpt-5.4", DisplayName: "gpt-5.4"}},
+		{"ready", backend.Ready{Models: []backend.ModelInfo{{Value: "openai/gpt-5.4", DisplayName: "gpt-5.4"}},
 			PermissionMode: "plan"}, func(t *testing.T) {
 			if len(m.models) != 1 || m.mode != "plan" {
 				t.Fatalf("models=%d mode=%q", len(m.models), m.mode)
 			}
 		}},
-		{"init", claude.Init{SessionID: "api-1", Model: "openai/gpt-5.4", Cwd: m.cwd, PermissionMode: "default"},
+		{"init", backend.Init{SessionID: "api-1", Model: "openai/gpt-5.4", Cwd: m.cwd, PermissionMode: "default"},
 			func(t *testing.T) {
 				if m.sessionID != "api-1" {
 					t.Fatalf("session = %q", m.sessionID)
 				}
 			}},
-		{"status compacting", claude.Status{Status: "compacting"}, func(t *testing.T) {
+		{"status compacting", backend.Status{Status: "compacting"}, func(t *testing.T) {
 			if !strings.Contains(m.phase, "Compacting") {
 				t.Fatalf("phase = %q", m.phase)
 			}
 		}},
-		{"status retrying", claude.Status{Status: "retrying in 4s (busy)"}, func(t *testing.T) {
+		{"status retrying", backend.Status{Status: "retrying in 4s (busy)"}, func(t *testing.T) {
 			if !strings.Contains(m.phase, "Provider busy") {
 				t.Fatalf("phase = %q", m.phase)
 			}
 		}},
-		{"notice", claude.Notice{Text: "effort lowered"}, func(t *testing.T) {
+		{"notice", backend.Notice{Text: "effort lowered"}, func(t *testing.T) {
 			if !strings.Contains(allText(m), "effort lowered") {
 				t.Fatal("the notice wasn't shown")
 			}
 		}},
-		{"user message", claude.UserMessage{Text: "said mid-turn"}, func(t *testing.T) {
+		{"user message", backend.UserMessage{Text: "said mid-turn"}, func(t *testing.T) {
 			if !strings.Contains(allText(m), "said mid-turn") {
 				t.Fatal("the mid-turn message wasn't shown")
 			}
 		}},
-		{"compacted", claude.Compacted{Auto: true, PreTokens: 120000}, func(t *testing.T) {
+		{"compacted", backend.Compacted{Auto: true, PreTokens: 120000}, func(t *testing.T) {
 			if !strings.Contains(allText(m), "compacted") {
 				t.Fatal("compaction wasn't reported")
 			}
 		}},
-		{"block start text", claude.BlockStart{Kind: "text"}, nil},
-		{"block start thinking", claude.BlockStart{Kind: "thinking"}, nil},
-		{"block start tool", claude.BlockStart{Kind: "tool_use", ToolName: "Bash"}, nil},
-		{"text delta", claude.TextDelta{Text: "streamed"}, func(t *testing.T) {
+		{"block start text", backend.BlockStart{Kind: "text"}, nil},
+		{"block start thinking", backend.BlockStart{Kind: "thinking"}, nil},
+		{"block start tool", backend.BlockStart{Kind: "tool_use", ToolName: "Bash"}, nil},
+		{"text delta", backend.TextDelta{Text: "streamed"}, func(t *testing.T) {
 			if !strings.Contains(allText(m), "streamed") {
 				t.Fatal("streamed text was dropped")
 			}
 		}},
-		{"assistant text", claude.AssistantMessage{Blocks: []claude.ContentBlock{
+		{"assistant text", backend.AssistantMessage{Blocks: []backend.ContentBlock{
 			{Type: "text", Text: "a whole reply"}}}, func(t *testing.T) {
 			if !strings.Contains(allText(m), "a whole reply") {
 				t.Fatal("the reply was dropped")
 			}
 		}},
-		{"assistant tool call", claude.AssistantMessage{Blocks: []claude.ContentBlock{
+		{"assistant tool call", backend.AssistantMessage{Blocks: []backend.ContentBlock{
 			{Type: "tool_use", ID: "tu-1", Name: "Bash",
 				Input: json.RawMessage(`{"command":"echo hi"}`)}}}, func(t *testing.T) {
 			if len(m.tools) == 0 {
 				t.Fatal("the tool call wasn't recorded")
 			}
 		}},
-		{"tool results", claude.ToolResults{Results: []claude.ContentBlock{
+		{"tool results", backend.ToolResults{Results: []backend.ContentBlock{
 			{Type: "tool_result", ToolUseID: "tu-1", Content: []byte(`"hi"`)}}}, nil},
-		{"rate limit", claude.RateLimit{Status: "ok",
-			FiveHour: &claude.Window{Utilization: 0.5},
-			SevenDay: &claude.Window{Utilization: 0.1},
-			Monthly:  &claude.Window{Utilization: 0.02}}, func(t *testing.T) {
-			if m.fiveHour == nil || m.sevenDay == nil || m.monthly == nil {
-				t.Fatal("usage windows weren't kept")
-			}
-		}},
-		{"result", claude.Result{Subtype: "success", CostUSD: 0.5,
-			Usage: claude.Usage{InputTokens: 10, OutputTokens: 5}}, func(t *testing.T) {
+		{"result", backend.Result{Subtype: "success", CostUSD: 0.5,
+			Usage: backend.Usage{InputTokens: 10, OutputTokens: 5}}, func(t *testing.T) {
 			if m.busy {
 				t.Fatal("the turn never finished")
 			}
@@ -102,12 +94,12 @@ func TestHandleEventCoversEveryEventType(t *testing.T) {
 				t.Fatalf("cost = %v", m.cost)
 			}
 		}},
-		{"result error", claude.Result{Subtype: "error_max_turns", IsError: true}, func(t *testing.T) {
+		{"result error", backend.Result{Subtype: "error_max_turns", IsError: true}, func(t *testing.T) {
 			if !strings.Contains(allText(m), "max turns") {
 				t.Fatalf("the failure wasn't shown: %q", allText(m))
 			}
 		}},
-		{"unknown", claude.Unknown{Line: `{"type":"something_new"}`}, nil},
+		{"unknown", backend.Unknown{Line: `{"type":"something_new"}`}, nil},
 	}
 
 	for _, c := range cases {
@@ -124,7 +116,7 @@ func TestHandleEventCoversEveryEventType(t *testing.T) {
 
 func TestPermissionRequestWaitsForAnAnswer(t *testing.T) {
 	m := testModel(t)
-	req := &claude.PermissionRequest{RequestID: "r1", ToolName: "Bash",
+	req := &backend.PermissionRequest{RequestID: "r1", ToolName: "Bash",
 		Input: json.RawMessage(`{"command":"ls"}`)}
 	m.handleEvent(req)
 	if len(m.perms) != 1 {
@@ -148,12 +140,12 @@ func TestPermissionRequestWaitsForAnAnswer(t *testing.T) {
 
 func TestResultWithQueuedWorkStartsTheNextTurn(t *testing.T) {
 	m := testModel(t)
-	b := &captureBackend{tabBackend: tabBackend{ch: make(chan claude.Event, 8)}}
+	b := &captureBackend{tabBackend: tabBackend{ch: make(chan backend.Event, 8)}}
 	m.client = b
 	m.busy = true
 	m.queue = []string{"second task"}
 
-	m.handleEvent(claude.Result{Subtype: "success"})
+	m.handleEvent(backend.Result{Subtype: "success"})
 	if len(m.queue) != 0 {
 		t.Fatalf("queue = %v", m.queue)
 	}
@@ -165,7 +157,7 @@ func TestResultWithQueuedWorkStartsTheNextTurn(t *testing.T) {
 func TestTodoToolUpdatesTheTaskList(t *testing.T) {
 	m := testModel(t)
 	// A TodoWrite call replaces the list, which the sidebar draws.
-	m.handleEvent(claude.AssistantMessage{Blocks: []claude.ContentBlock{
+	m.handleEvent(backend.AssistantMessage{Blocks: []backend.ContentBlock{
 		{Type: "tool_use", ID: "t1", Name: "TodoWrite",
 			Input: json.RawMessage(`{"todos":[{"content":"write tests","status":"in_progress"}]}`)}}})
 	m.layout()
@@ -235,9 +227,9 @@ func TestResultCountsTokensAndEndsTheTurn(t *testing.T) {
 	m.engine = "api"
 	m.busy = true
 	m.turnStart = time.Now()
-	m.handleEvent(claude.Result{Subtype: "success", CostUSD: 0,
+	m.handleEvent(backend.Result{Subtype: "success", CostUSD: 0,
 		DurationMS: 1500, NumTurns: 2,
-		Usage: claude.Usage{InputTokens: 100, OutputTokens: 20, CacheReadInputTokens: 400}})
+		Usage: backend.Usage{InputTokens: 100, OutputTokens: 20, CacheReadInputTokens: 400}})
 
 	// Without a reported cost the footer shows tokens, which is the honest
 	// measure on a subscription or a free model.

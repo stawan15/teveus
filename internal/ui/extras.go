@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 
 	osc52 "github.com/aymanbagabas/go-osc52/v2"
 	tea "github.com/charmbracelet/bubbletea"
@@ -24,30 +23,14 @@ type Settings struct {
 	NoMouse    bool   `json:"noMouse"`
 	ToolDetail bool   `json:"toolDetail"`
 
-	// Usage savers are off until the user turns them on.
-	Concise          bool   `json:"concise,omitempty"`             // short, direct answers
-	LeanTools        bool   `json:"leanTools,omitempty"`           // leave rarely used Claude Code tools out
-	StylePrompt      string `json:"stylePrompt,omitempty"`         // replaces the built-in concise prompt
-	ClaudeNotice     bool   `json:"claudeCodeConfirmed,omitempty"` // agreed to run their own Claude Code (claude_notice.go)
-	AgyNotice        bool   `json:"agyConfirmed,omitempty"`        // agreed to run their own Antigravity CLI (agy_notice.go)
-	Attribution      bool   `json:"attribution,omitempty"`         // let the AI credit itself in commits and PRs (off by default)
-	NoUpdateCheck    bool   `json:"noUpdateCheck,omitempty"`       // don't look for new versions (update.go)
-	UpdateCheckedAt  int64  `json:"updateCheckedAt,omitempty"`     // unix time of the last daily check
-	SkipVersion      string `json:"skipVersion,omitempty"`         // a release the user chose to skip
-	KeepSessionsDays int    `json:"keepSessionsDays,omitempty"`    // saved conversations: 0 = 30 days, -1 = forever
-	Effort           string `json:"effort,omitempty"`              // reasoning effort; "" = the model's default
-	MinimalCode      string `json:"minimalCode,omitempty"`         // "off", "lite", "full" (default) or "strict"
-	SubagentModel    string `json:"subagentModel,omitempty"`       // model for research subagents; "" = the conversation's
+	NoUpdateCheck    bool   `json:"noUpdateCheck,omitempty"`    // don't look for new versions (update.go)
+	UpdateCheckedAt  int64  `json:"updateCheckedAt,omitempty"`  // unix time of the last daily check
+	SkipVersion      string `json:"skipVersion,omitempty"`      // a release the user chose to skip
+	KeepSessionsDays int    `json:"keepSessionsDays,omitempty"` // saved conversations: 0 = 30 days, -1 = forever
+	Effort           string `json:"effort,omitempty"`           // reasoning effort; "" = the model's default
 
-	Engine       string   `json:"engine,omitempty"`       // "claude", "api", or "antigravity"
-	Onboarded    bool     `json:"onboarded,omitempty"`    // first-run setup done
-	Level        string   `json:"level,omitempty"`        // guidance: "guided", "standard" (default) or "pro"
-	ReduceMotion bool     `json:"reduceMotion,omitempty"` // no spinners or shimmer
-	FrameRate    int      `json:"frameRate,omitempty"`    // renderer frames per second; 0 = 120
 	APIModel     string   `json:"apiModel,omitempty"`     // last model picked on the API engine
-	AgyModel     string   `json:"agyModel,omitempty"`     // last model picked on the Antigravity CLI engine
 	RecentModels []string `json:"recentModels,omitempty"` // newest first
-	PhonePage    bool     `json:"phonePage,omitempty"`    // serve the phone page (phone.go); off by default
 	// WebFetch refuses this machine, its network and cloud metadata by default,
 	// because a URL the model chose is untrusted input (fetchguard.go).
 	WebFetchLocal bool `json:"webFetchLocal,omitempty"`
@@ -64,22 +47,7 @@ func configDir() string {
 		home, _ := os.UserHomeDir()
 		base = filepath.Join(home, ".config")
 	}
-	dir := filepath.Join(base, "teveus")
-	migrateOnce.Do(func() { migrateOldConfig(filepath.Join(base, "claude-"+"tui"), dir) })
-	return dir
-}
-
-var migrateOnce sync.Once
-
-// migrateOldConfig moves settings, keys, history and sessions from the app's
-// previous name (claude-tui) the first time teveus runs.
-func migrateOldConfig(old, dir string) {
-	if _, err := os.Stat(dir); err == nil {
-		return
-	}
-	if _, err := os.Stat(old); err == nil {
-		os.Rename(old, dir)
-	}
+	return filepath.Join(base, "teveus")
 }
 
 func LoadSettings() Settings {

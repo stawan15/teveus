@@ -27,10 +27,6 @@ func TestEffortSlider(t *testing.T) {
 	if m.effort() != "xhigh" || LoadSettings().Effort != "xhigh" {
 		t.Fatalf("effort = %s", m.effort())
 	}
-	// The Claude engine gets it as --effort when Claude Code starts.
-	if opts := m.startOptions(m.cfg.Claude); opts.Effort != "xhigh" {
-		t.Fatalf("start options effort = %q", opts.Effort)
-	}
 	shown := false
 	for _, l := range strings.Split(ansi.Strip(m.sidebar(20)), "\n") {
 		f := strings.Fields(strings.Trim(l, "│ "))
@@ -40,7 +36,7 @@ func TestEffortSlider(t *testing.T) {
 		t.Fatal("sidebar doesn't show the effort")
 	}
 	m.submit("/effort auto")
-	if m.settings.Effort != "" || m.startOptions(m.cfg.Claude).Effort != "" {
+	if m.settings.Effort != "" {
 		t.Fatal("auto should clear it")
 	}
 }
@@ -61,7 +57,7 @@ func TestSidebarShowsTheEffortActuallyInUse(t *testing.T) {
 	}
 
 	// A provider that takes max is shown plainly.
-	m.model = "anthropic/claude-x"
+	m.model = "anthropic/sonnet-x"
 	side = ansi.Strip(m.sidebar(30))
 	if !strings.Contains(side, "max") || strings.Contains(side, "capped") {
 		t.Fatalf("anthropic's max is shown as capped:\n%s", side)

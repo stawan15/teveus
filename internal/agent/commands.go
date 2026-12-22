@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // Custom slash commands and skills are Markdown files. A skill is a directory
@@ -25,10 +25,10 @@ import (
 // neutral .agent spelling of it) in each directory from the working directory
 // up to the repository root (nearest wins), the config directory (skills that
 // apply to every project), and ~/.config/teveus. The neutral .agents layout of
-// the Agent Skills standard and the .claude layout are read after it, so files
-// already written for other agents keep working. Like CLAUDE.md these are
-// prompts, not programs: nothing in them runs by itself, and the model's tool
-// calls still go through the permission checks. A file may start with front
+// the Agent Skills standard is read after it, so files already written for
+// other agents keep working. Like AGENTS.md these are prompts, not programs:
+// nothing in them runs by itself, and the model's tool calls still go through
+// the permission checks. A file may start with front
 // matter ("---", key: value lines, "---") holding description, argument-hint,
 // disable-model-invocation and user-invocable.
 
@@ -62,8 +62,7 @@ func loadCustomIn(cwd, configDir string, own bool) []customCmd {
 	for dir := cwd; ; dir = filepath.Dir(dir) {
 		ownRoots = append(ownRoots,
 			filepath.Join(dir, ".teveus"), filepath.Join(dir, ".agent"))
-		others = append(others,
-			filepath.Join(dir, ".agents"), filepath.Join(dir, ".claude"))
+		others = append(others, filepath.Join(dir, ".agents"))
 		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil || filepath.Dir(dir) == dir {
 			break
 		}
@@ -74,8 +73,7 @@ func loadCustomIn(cwd, configDir string, own bool) []customCmd {
 	if home, err := os.UserHomeDir(); err == nil {
 		ownRoots = append(ownRoots,
 			filepath.Join(home, ".config", "teveus"), filepath.Join(home, ".agent"))
-		others = append(others,
-			filepath.Join(home, ".agents"), filepath.Join(home, ".claude"))
+		others = append(others, filepath.Join(home, ".agents"))
 	}
 	roots := ownRoots
 	if !own {
@@ -222,13 +220,13 @@ func expandCustom(cmds []customCmd, text string) string {
 }
 
 // customCommands are the entries shown in the slash menu.
-func customCommands(cmds []customCmd) []claude.Command {
-	var out []claude.Command
+func customCommands(cmds []customCmd) []backend.Command {
+	var out []backend.Command
 	for _, c := range cmds {
 		if !c.listed {
 			continue // user-invocable: false hides it from the menu
 		}
-		out = append(out, claude.Command{Name: c.name, Description: c.description, ArgumentHint: c.hint})
+		out = append(out, backend.Command{Name: c.name, Description: c.description, ArgumentHint: c.hint})
 	}
 	return out
 }
@@ -236,7 +234,7 @@ func customCommands(cmds []customCmd) []claude.Command {
 // OwnCommands are the commands and skills in teveus's own ".agent" layout.
 // Only this app reads that layout, so the UI offers them in the slash menu;
 // the Direct API engine lists them itself.
-func OwnCommands(cwd, configDir string) []claude.Command {
+func OwnCommands(cwd, configDir string) []backend.Command {
 	return customCommands(ownCustom(cwd, configDir))
 }
 

@@ -11,7 +11,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // TestCaptureDemo records the README demo without calling an AI provider.
@@ -41,13 +41,12 @@ func TestCaptureDemo(t *testing.T) {
 	wait := func(ms int64) { at += ms }
 
 	m := New(Config{
-		Claude:   claude.Options{Cwd: project, Model: "haiku"},
-		Dark:     true,
-		Settings: Settings{Onboarded: true, Engine: "claude", ClaudeNotice: true, Level: "standard"},
-		Version:  "0.10.0",
+		Cwd: project, Model: "haiku",
+		Dark:    true,
+		Version: "0.10.0",
 	})
 	m.Update(tea.WindowSizeMsg{Width: 118, Height: 34})
-	m.engine, m.model = "claude", "claude-haiku-4-5-20251001"
+	m.engine, m.model = "api", "haiku-4-5-20251001"
 	m.branch = gitBranch(project)
 	m.sessionID = "89f25fbc"
 	record(m, "welcome")
@@ -118,8 +117,6 @@ func TestCaptureDemo(t *testing.T) {
 	wait(500)
 
 	m.context = 18900
-	m.fiveHour = &claude.Window{Utilization: 0.16, ResetsAt: time.Now().Add(5 * time.Hour).Unix()}
-	m.sevenDay = &claude.Window{Utilization: 0.02, ResetsAt: time.Now().Add(7 * 24 * time.Hour).Unix()}
 
 	edit := &block{kind: kindTool, id: "t4", name: "Edit", state: toolRunning,
 		input: map[string]any{
@@ -139,7 +136,7 @@ func TestCaptureDemo(t *testing.T) {
 		"old_string": "\treturn sum * discount",
 		"new_string": "\treturn sum * (1 - discount)",
 	})
-	m.handleEvent(&claude.PermissionRequest{
+	m.handleEvent(&backend.PermissionRequest{
 		RequestID: "p1", ToolName: "Edit", ToolUseID: "t4", Description: "cart.go", Input: approval,
 		Suggestions: json.RawMessage(`[{"type":"addRules","rules":[{"toolName":"Edit"}],"behavior":"allow","destination":"session"}]`),
 	})

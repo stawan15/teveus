@@ -17,7 +17,7 @@ func TestBorderStaysOnItsColumn(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 45})
 	m.add(&block{kind: kindUser, text: "ทำ playbook ใหม่ ⚠ ทดสอบคำสั่งและสำรวจ"})
 	m.add(&block{kind: kindAssistant, text: "## สิ่งที่ควรทำ\n\n| สิ่งที่สร้าง | ค่า |\n|---|---|\n| user | logstash UID 984 ⚠ |\n\nเนื้อความยาว ๆ ที่ต้อง wrap หลายบรรทัด ทำ คำ สำ"})
-	m.add(&block{kind: kindTool, name: "Bash", input: map[string]any{"command": "ls ~/.gemini/bin 2>/dev/null | head; find /opt/homebrew/bin /usr/local/bin ~/.local/bin -maxdepth 1 -name agy"}, result: "exit code 1", state: toolFailed})
+	m.add(&block{kind: kindTool, name: "Bash", input: map[string]any{"command": "ls bin 2>/dev/null | head; find /opt/homebrew/bin /usr/local/bin ~/.local/bin -maxdepth 1 -name tool"}, result: "exit code 1", state: toolFailed})
 	m.refresh()
 	lines := strings.Split(m.View(), "\n")
 	for i := 0; i < len(lines); i++ {

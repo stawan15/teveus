@@ -12,7 +12,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/stawan15/teveus/internal/agent"
-	"github.com/stawan15/teveus/internal/claude"
 )
 
 func TestPickerSnapshot(t *testing.T) {
@@ -34,7 +33,7 @@ func TestPickerSnapshot(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", cfg)
 	agent.NewStore(cfg).Save("openrouter", agent.Credential{Key: "k", BaseURL: srv.URL})
 
-	m := New(Config{Claude: claude.Options{Cwd: t.TempDir()}, Dark: true, Engine: "api"})
+	m := New(Config{Cwd: t.TempDir(), Dark: true})
 	msgs := make(chan tea.Msg, 1024)
 	var run func(tea.Cmd)
 	run = func(c tea.Cmd) {
@@ -79,8 +78,8 @@ func TestPickerSnapshot(t *testing.T) {
 	step(tea.WindowSizeMsg{Width: 150, Height: 44})
 	pump(func() bool { return m.pop.mode == popPicker })
 	t.Log("picker:\n" + plain(m.View()))
-	typ("claude")
-	t.Log("filter claude:\n" + plain(m.View()))
+	typ("sonnet")
+	t.Log("filter sonnet:\n" + plain(m.View()))
 	step(tea.KeyMsg{Type: tea.KeyCtrlU})
 	for range 6 {
 		step(tea.KeyMsg{Type: tea.KeyBackspace})

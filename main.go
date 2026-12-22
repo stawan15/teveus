@@ -10,7 +10,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/stawan15/teveus/internal/claude"
 	"github.com/stawan15/teveus/internal/ui"
 )
 
@@ -23,21 +22,13 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
 		os.Exit(mcpCommand(os.Args[2:]))
 	}
-	var opts claude.Options
-	var agyOpts ui.AgyOptions
-	flag.StringVar(&opts.Model, "model", "", "model alias or ID (e.g. opus, sonnet, haiku)")
-	flag.StringVar(&opts.PermissionMode, "mode", "", "permission mode: default, acceptEdits, plan, auto")
-	flag.StringVar(&opts.Resume, "resume", "", "resume a session by ID")
-	flag.BoolVar(&opts.Continue, "c", false, "continue the most recent session in this directory")
-	flag.StringVar(&opts.Binary, "claude", "claude", "path to the claude CLI")
-	flag.StringVar(&agyOpts.Binary, "agy", "agy", "path to the Antigravity CLI")
-	engine := flag.String("engine", "", "agent engine: claude (your installed Claude Code), antigravity (your installed agy), or api (your own keys: OpenAI, Anthropic, Gemini, OpenRouter, local…); nothing is connected until you choose")
-	full := flag.Bool("full", false, "turn off the usage savers (concise answers, lean tools) for this run")
-	themeName := flag.String("theme", "", "colour theme: claude, tokyo-night, catppuccin, gruvbox, high-contrast, light")
+	modelID := flag.String("model", "", "model ID or alias (e.g. provider/model)")
+	mode := flag.String("mode", "", "permission mode: default, acceptEdits, plan, auto")
+	resume := flag.String("resume", "", "resume a session by ID")
+	themeName := flag.String("theme", "", "colour theme: teal, tokyo-night, catppuccin, gruvbox, high-contrast, light")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	prompt := flag.String("p", "", "run one prompt without the UI and print the reply (tools needing approval are denied unless -mode allows them)")
 	asJSON := flag.Bool("json", false, "with -p: print the reply, cost and token counts as JSON")
-	phoneAddr := flag.String("phone", "", "also serve a page a phone can prompt and approve from, e.g. -phone 127.0.0.1:8787 (off by default; use a tunnel to reach it from a phone)")
 	flag.Parse()
 	if version == "dev" {
 		// go install …@v0.1.0 records the module version in the binary.
@@ -50,15 +41,15 @@ func main() {
 		return
 	}
 
-	opts.Cwd, _ = os.Getwd()
+	cwd, _ := os.Getwd()
 	settings := ui.LoadSettings()
 	// Avoid the blocking OSC 11 terminal query when the user already picked a theme.
 	dark := true
 	if *themeName == "" && settings.Theme == "" {
 		dark = lipgloss.HasDarkBackground()
 	}
-	cfg := ui.Config{Claude: opts, Agy: agyOpts, Dark: dark, Theme: *themeName, Settings: settings, Full: *full, Engine: *engine,
-		Onboard: !settings.Onboarded, AskTrust: !ui.FolderTrusted(opts.Cwd), Version: version, KeyOut: os.Stdout, PhoneAddr: *phoneAddr}
+	cfg := ui.Config{Cwd: cwd, Model: *modelID, Mode: *mode, Resume: *resume, Dark: dark, Theme: *themeName, Settings: settings,
+		AskTrust: !ui.FolderTrusted(cwd), Version: version, KeyOut: os.Stdout}
 
 	if *prompt != "" {
 		cfg.KeyOut = nil
@@ -72,28 +63,16 @@ func main() {
 	progOpts := []tea.ProgramOption{tea.WithAltScreen()}
 	// A key or a wheel notch shows up on the next tick of the renderer, so the
 	// 60 FPS default is up to 16 ms of delay on every scroll. The renderer
-	// skips a frame whose buffer did not change, so raising the cap costs
-	// nothing while the window is idle — but while a reply streams every tick
-	// is a full repaint, and a terminal that can't keep up shows that as lag.
-	// /fps (or Settings) picks the rate; the program is built once, so a
-	// change takes a restart.
-	progOpts = append(progOpts, tea.WithFPS(ui.FrameRate(settings)))
+	// skips a frame whose buffer did not change.
+	progOpts = append(progOpts, tea.WithFPS(60))
 	if !settings.NoMouse {
 		progOpts = append(progOpts, tea.WithMouseCellMotion())
 	}
 	if in, ok := ui.SplitKeysGuard(); ok {
 		progOpts = append(progOpts, tea.WithInput(in))
 	}
-	// The phone page hands messages to the program, which doesn't exist yet.
-	var send func(tea.Msg)
-	cfg.Send = func(msg tea.Msg) {
-		if send != nil {
-			send(msg)
-		}
-	}
 	model := ui.New(cfg)
 	p := tea.NewProgram(model, progOpts...)
-	send = p.Send
 	// A stop signal that didn't come from ctrl+z (SIGTSTP from elsewhere, or
 	// SIGTTIN/SIGTTOU from a background group) would stop the process with the
 	// terminal still in the alternate screen and mouse capture still on.

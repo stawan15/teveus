@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 	"unicode"
@@ -10,7 +9,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/stawan15/teveus/internal/agent"
-	"github.com/stawan15/teveus/internal/claude"
 )
 
 const (
@@ -110,34 +108,14 @@ func searchSession(s savedSession, query string) (searchHit, bool) {
 			h.n++
 		}
 	}
-	if s.engine == "api" || s.engine == "antigravity" {
-		sess, err := agent.LoadSession(sessionDir(), s.id)
-		if err != nil {
-			return h, false
+	sess, err := agent.LoadSession(sessionDir(), s.id)
+	if err != nil {
+		return h, false
+	}
+	for _, msg := range sess.History {
+		if msg.Role == "user" || msg.Role == "assistant" {
+			see(msg.Text)
 		}
-		for _, msg := range sess.History {
-			if msg.Role == "user" || msg.Role == "assistant" {
-				see(msg.Text)
-			}
-		}
-	} else {
-		scanJSONL(s.path, func(l jsonlLine) bool {
-			if l.IsSidechain {
-				return true
-			}
-			if t := l.userText(); t != "" {
-				see(t)
-			} else if l.Type == "assistant" {
-				var blocks []claude.ContentBlock
-				json.Unmarshal(l.Message.Content, &blocks)
-				for _, b := range blocks {
-					if b.Type == "text" {
-						see(b.Text)
-					}
-				}
-			}
-			return true
-		})
 	}
 	return h, h.n > 0
 }

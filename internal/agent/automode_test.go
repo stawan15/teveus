@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stawan15/teveus/internal/claude"
+	"github.com/stawan15/teveus/internal/backend"
 )
 
 // Autopilot runs the ordinary work without asking: a write inside the
@@ -30,7 +30,7 @@ func TestAutoDoesNotAskForOrdinaryWork(t *testing.T) {
 		t.Fatalf("result: %+v", res)
 	}
 	for _, ev := range r.events {
-		if pr, ok := ev.(*claude.PermissionRequest); ok {
+		if pr, ok := ev.(*backend.PermissionRequest); ok {
 			t.Fatalf("auto asked for %s", pr.ToolName)
 		}
 	}

@@ -8,8 +8,8 @@ import (
 	"github.com/stawan15/teveus/internal/agent"
 )
 
-// mcpCommand handles `teveus mcp …`, the terminal form of /mcp. It is the
-// shape Claude Code uses, so the same command line works in either:
+// mcpCommand handles `teveus mcp …`, the terminal form of /mcp, using the
+// standard .mcp.json shape:
 //
 //	teveus mcp add --transport http --scope user pastel https://host/api/mcp
 //	teveus mcp add --scope project notes npx -y some-server ~/notes
@@ -174,7 +174,7 @@ func mcpCommand(args []string) int {
 	return 0
 }
 
-const mcpUsage = `teveus mcp — MCP servers for the Direct API engine
+const mcpUsage = `teveus mcp — MCP servers for teveus
 
   teveus mcp add [--transport stdio|http] [--scope user|project] [--env K=V] [--header "Name: value"] [--approve] NAME <command…|URL>
   teveus mcp list

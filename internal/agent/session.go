@@ -14,7 +14,7 @@ import (
 // resumed later with /resume.
 type Session struct {
 	ID      string    `json:"id"`
-	Engine  string    `json:"engine,omitempty"` // "" or "api" for Direct API; "antigravity" for Antigravity CLI
+	Engine  string    `json:"engine,omitempty"` // "api"
 	Cwd     string    `json:"cwd"`
 	Model   string    `json:"model"`
 	Title   string    `json:"title"`

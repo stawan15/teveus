@@ -56,9 +56,7 @@ func (m *Model) askTrust() {
 		{label: "Yes, I trust this folder", color: cGreen, desc: "don't ask again here", run: func(m *Model) tea.Cmd {
 			trustFolder(m.cwd)
 			m.cfg.AskTrust = false
-			cmd := m.start(m.cfg.Claude)
-			m.startSetup()
-			return cmd
+			return m.startAfterTrust()
 		}},
 		{label: "No, exit", color: cDim, desc: "nothing is read or started", run: func(m *Model) tea.Cmd { return m.quit() }},
 	}, 0)
@@ -71,16 +69,5 @@ func (m *Model) askTrust() {
 	}
 	m.pop.accent = cYellow
 	m.pop.flat = true
-	// Trusting a folder decides what the agent may read and change. The phone
-	// can answer ordinary questions, not this one.
-	m.pop.localOnly = true
 	m.pop.cancel = func(m *Model) { m.quit() }
-}
-
-// startSetup opens first-run setup once nothing else is waiting on the user.
-func (m *Model) startSetup() {
-	if m.cfg.Onboard && !m.settings.Onboarded && m.authChecked && !m.pop.open() && len(m.perms) == 0 {
-		m.cfg.Onboard = false
-		m.startOnboarding()
-	}
 }

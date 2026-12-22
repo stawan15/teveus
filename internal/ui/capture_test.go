@@ -10,12 +10,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
-
-	"github.com/stawan15/teveus/internal/claude"
 )
 
 // TestCapture records a real teveus session for the README demo. It drives
-// the live Claude Code engine (haiku) on a small project and saves every
+// the live API engine on a small project and saves every
 // screen change with its time; docs/screencast renders them into a GIF.
 //
 //	TEVEUS_CAPTURE=out/dir TEVEUS_CAPTURE_PROJECT=~/demo-app go test ./internal/ui -run Capture -timeout 5m
@@ -33,7 +31,7 @@ func TestCapture(t *testing.T) {
 	}
 	var frames []frame
 	start := time.Now()
-	m := New(Config{Claude: claude.Options{Cwd: project, Model: "haiku"}, Dark: true, Settings: LoadSettings(), Version: "0.10.0"})
+	m := New(Config{Cwd: project, Model: "haiku", Dark: true, Settings: LoadSettings(), Version: "0.10.0"})
 	msgs := make(chan tea.Msg, 1024)
 	var run func(tea.Cmd)
 	run = func(c tea.Cmd) {

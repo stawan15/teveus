@@ -139,8 +139,8 @@ func TestSubagentLiveTelemetryAndRail(t *testing.T) {
 	})
 	m.refresh()
 	doneView := ansi.Strip(m.View())
-	if !strings.Contains(doneView, "1 done") || !strings.Contains(doneView, "◇ Task") {
-		t.Fatalf("expected completed subagent badge and ◇ Task card:\n%s", doneView)
+	if !strings.Contains(doneView, "1 done") || !strings.Contains(doneView, "◇ OP 01  Task") {
+		t.Fatalf("expected completed subagent badge and ◇ OP 01 Task card:\n%s", doneView)
 	}
 }
 
@@ -172,7 +172,7 @@ func TestPerTurnReceiptAndTouchedFiles(t *testing.T) {
 	})
 	m.refresh()
 	view := ansi.Strip(m.View())
-	for _, want := range []string{"FILES", "cart.go", "+1 -1", "Worked for 4.2s", "18.9k in", "312 out", "78% cached", "$0.015", "1 tool"} {
+	for _, want := range []string{"FILES", "cart.go", "+1 -1", "OP 01", "4.2s", "18.9k in", "312 out", "78% cached", "$0.015", "1 tool"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("missing %q in turn receipt / rail view:\n%s", want, view)
 		}

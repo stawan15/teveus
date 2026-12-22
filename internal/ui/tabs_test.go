@@ -58,7 +58,7 @@ func TestBackgroundSessionKeepsWorking(t *testing.T) {
 	if got := m.sessions[1]; len(got.perms) != 1 {
 		t.Fatalf("background session did not get the approval request: %+v", got)
 	}
-	if !strings.Contains(ansi.Strip(m.tabStrip()), "second task !") {
+	if !strings.Contains(ansi.Strip(m.tabStrip()), "second task [!]") {
 		t.Fatalf("tab strip does not show the waiting session: %q", ansi.Strip(m.tabStrip()))
 	}
 }

@@ -241,13 +241,13 @@ func (m *Model) popupView() string {
 		if p.masked && v != "" {
 			v = strings.Repeat("•", min(len([]rune(v)), inner-8))
 		}
-		lines := []string{sAccent.Bold(true).Render(p.title)}
+		lines := []string{sAccent.Bold(true).Render(glyphMark + " " + p.title)}
 		if p.hint != "" {
-			lines = append(lines, sDim.Width(inner).Render(p.hint))
+			lines = append(lines, sLabel.Width(inner).Render(p.hint))
 		}
-		lines = append(lines, "", sAccent.Render("› ")+sText.Render(v)+sAccent.Render("▏"),
-			"", sFaint.Render("enter confirm · esc cancel · ctrl+u clear"))
-		inBox := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(cAccent).
+		lines = append(lines, "", sAccent.Bold(true).Render(glyphPrompt+" ")+sContent.Render(v)+sAccent.Render("▏"),
+			"", hints("enter", "confirm", "esc", "cancel", "ctrl+u", "clear"))
+		inBox := lipgloss.NewStyle().Border(lipgloss.NormalBorder()).BorderForeground(cAccent).
 			Padding(0, 1).Width(width)
 		if mg > 0 {
 			inBox = inBox.MarginLeft(mg)
@@ -301,22 +301,22 @@ func (m *Model) popupView() string {
 			countTag = chip(countText, cDim)
 		}
 		if searchable && inner >= 28 {
-			q := sDim.Background(cSurfaceHi).Render("type to filter…")
+			q := sMeta.Background(cSurfaceHi).Render("type to filter…")
 			if p.query != "" {
-				q = sText.Background(cSurfaceHi).Render(termSafe(p.query))
+				q = sContent.Background(cSurfaceHi).Render(termSafe(p.query))
 			}
 			barStyle := lipgloss.NewStyle().Background(cSurfaceHi)
-			barLeft := barStyle.Foreground(cAccent).Bold(true).Render(" ⌕ ") + q + barStyle.Foreground(cAccent).Render("▏")
+			barLeft := barStyle.Foreground(cAccent).Bold(true).Render(" "+glyphPrompt+" ") + q + barStyle.Foreground(cAccent).Render("▏")
 			if p.mode == popPicker && title != "" {
-				barLeft = barStyle.Foreground(cText).Bold(true).Render(" "+title) + barStyle.Render("   ") + barLeft
+				barLeft = barStyle.Foreground(cText).Bold(true).Render(" "+title) + barStyle.Render("  ") + barLeft
 			}
 			barRight := ""
 			if countText != "" {
-				barRight = barStyle.Foreground(cDim).Render(" " + countText + " ")
+				barRight = barStyle.Foreground(cDim).Render(" [" + countText + "] ")
 			}
 			gap := max(inner-lipgloss.Width(barLeft)-lipgloss.Width(barRight), 1)
 			lines = append(lines, barLeft+barStyle.Render(strings.Repeat(" ", gap))+barRight)
-			lines = append(lines, sBorder.Render(strings.Repeat("─", max(inner, 1))))
+			lines = append(lines, sRule.Render(strings.Repeat("─", max(inner, 1))))
 		} else {
 			if countTag != "" {
 				head += "  " + countTag
@@ -324,7 +324,7 @@ func (m *Model) popupView() string {
 			lines = append(lines, head)
 		}
 		if p.hint != "" && (p.mode == popPicker || p.mode == popReview) {
-			lines = append(lines, sDim.Width(inner).Render(truncate(termSafe(p.hint), inner)))
+			lines = append(lines, sLabel.Width(inner).Render(truncate(termSafe(p.hint), inner)))
 		}
 		for _, b := range p.body {
 			lines = append(lines, lipgloss.NewStyle().Width(inner).Render(termSafe(b)))
@@ -346,9 +346,15 @@ func (m *Model) popupView() string {
 		metaW = max(metaW, lipgloss.Width(termSafe(c.key)))
 		groups[c.group]++
 	}
-	labelW = min(labelW, max(inner/2, min(28, inner-8)))
+	labelW = min(labelW, max(inner/2-5, min(28, inner-12)))
 	metaW = min(metaW, inner/4)
 	grouped := p.query == "" && len(groups) > 1 && !p.flat
+	// Indexed deck prefix "[01] " (5 cells) when there is room.
+	showIdx := inner >= 36
+	idxW := 0
+	if showIdx {
+		idxW = 5
+	}
 
 	// Scroll so the selection stays in view, counting group header lines.
 	start := 0
@@ -370,9 +376,9 @@ func (m *Model) popupView() string {
 			if i > start {
 				lines = append(lines, "")
 			}
-			header := sDim.Bold(true).Render(strings.ToUpper(termSafe(c.group)))
+			header := sLabel.Bold(true).Render(strings.ToUpper(termSafe(c.group)))
 			if len(p.all) > 20 {
-				header += sFaint.Render(fmt.Sprintf("  %d", groups[c.group]))
+				header += sMeta.Render(fmt.Sprintf(" [%d]", groups[c.group]))
 			}
 			lines = append(lines, header)
 		}
@@ -380,26 +386,35 @@ func (m *Model) popupView() string {
 		sel := i == p.sel
 		st := func(x lipgloss.Style) lipgloss.Style {
 			if sel {
-				return x.Background(cSel)
+				return sSelRow
 			}
 			return x
 		}
 
-		marker, lab, dsc := st(sText).Render("  "), st(sText), st(sDim)
-		if sel {
-			marker, lab, dsc = st(sAccent).Render("▌ "), st(sAccent).Bold(true), st(sText)
+		idxStr := ""
+		if showIdx {
+			idxStr = fmt.Sprintf("[%02d] ", i+1)
 		}
-		if c.color != "" {
-			lab = st(lipgloss.NewStyle().Foreground(c.color))
-			if sel {
-				marker, lab = st(lipgloss.NewStyle().Foreground(c.color)).Render("▌ "), lab.Bold(true)
-			}
+		var marker, lab, dsc lipgloss.Style
+		markText := "  "
+		if sel {
+			markText = glyphPrompt + " "
+			marker, lab, dsc = sSelRow.Bold(true), sSelRow.Bold(true), sSelRow
+		} else {
+			marker, lab, dsc = sContent, sContent, sLabel
+		}
+		if c.color != "" && !sel {
+			lab = lipgloss.NewStyle().Foreground(c.color)
 		}
 		if held {
-			lab, dsc = st(sFaint), st(sFaint)
+			if sel {
+				lab, dsc = sSelRow, sSelRow
+			} else {
+				lab, dsc = sMeta, sMeta
+			}
 		}
-		label := truncate(termSafe(c.label), labelW)
-		label += strings.Repeat(" ", labelW-lipgloss.Width(label))
+		label := truncate(termSafe(c.label), max(labelW, 4))
+		label += strings.Repeat(" ", max(labelW-lipgloss.Width(label), 0))
 
 		right := ""
 		meta := termSafe(c.key)
@@ -408,35 +423,40 @@ func (m *Model) popupView() string {
 		}
 		if c.badge != "" {
 			if sel {
-				right += st(lipgloss.NewStyle().Foreground(cGreen).Bold(true)).Render(termSafe(c.badge))
+				right += sSelRow.Bold(true).Render("[" + termSafe(strings.ToUpper(c.badge)) + "]")
 			} else {
 				right += softPill(termSafe(c.badge), cDiffAdd, cGreen)
 			}
 			if meta != "" {
-				right += st(sText).Render("  ")
+				right += st(sContent).Render("  ")
 			}
 		}
 		if meta != "" {
-			right += st(sDim).Render(truncate(meta, max(metaW, 12)+20))
+			right += st(sMeta).Render(truncate(meta, max(metaW, 12)+20))
 		}
-		descW := max(inner-2-labelW-2-lipgloss.Width(right)-2, 0)
+		descW := max(inner-2-idxW-labelW-2-lipgloss.Width(right)-2, 0)
 		desc := truncate(termSafe(c.desc), max(descW, 1))
 		if descW == 0 {
 			desc = ""
 		}
-		row := marker + lab.Render(label) + st(sText).Render("  ") + dsc.Render(desc)
+		idxCell := ""
+		if showIdx {
+			idxCell = st(sMeta).Render(idxStr)
+		}
+		row := marker.Render(markText) + idxCell + lab.Render(label) + st(sContent).Render("  ") + dsc.Render(desc)
 		gap := inner - lipgloss.Width(row) - lipgloss.Width(right)
-		row += st(sText).Render(strings.Repeat(" ", max(gap, 1))) + right
+		row += st(sContent).Render(strings.Repeat(" ", max(gap, 1))) + right
 		lines = append(lines, row)
 	}
 	if len(p.list) > rows {
-		hint := "   ↑↓ select · enter run · esc close"
+		var foot string
 		if p.mcp {
-			hint = "   ↑↓ select · space on/off · esc close"
+			foot = hints("↑↓", "select", "space", "on/off", "esc", "close")
+		} else {
+			foot = hints("↑↓", "select", "enter", "run", "esc", "close")
 		}
-		lines = append(lines, sBorder.Render(strings.Repeat("─", max(inner, 1))),
-			sFaint.Render(fmt.Sprintf(" %d/%d", p.sel+1, len(p.list)))+
-				sDim.Render(hint))
+		lines = append(lines, sRule.Render(strings.Repeat("─", max(inner, 1))),
+			sMeta.Render(fmt.Sprintf("[%02d/%02d]", p.sel+1, len(p.list)))+sRule.Render(" │ ")+foot)
 	}
 	frame := cBorder
 	if p.mode == popPalette {
@@ -445,11 +465,10 @@ func (m *Model) popupView() string {
 	if p.accent != "" {
 		frame = p.accent
 	}
-	// Fit the rows inside the frame: lipgloss counts Thai and Lao SARA AM as
-	// one cell and terminals draw two, so a row can draw past the border and
-	// wrap, which splits the box in two.
+	// Command-deck sharp frame. Fit rows first so Thai/Lao SARA AM never wraps
+	// past the border.
 	box := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
+		Border(lipgloss.NormalBorder()).
 		BorderForeground(frame).
 		Padding(0, 1).
 		Width(width)

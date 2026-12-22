@@ -33,6 +33,8 @@ func contrastRatio(fg, bg string) float64 {
 
 func themeCanvasBg(t Theme) string {
 	switch t.Name {
+	case "signal":
+		return "#0B0C0E"
 	case "teal":
 		return "#0B0F14"
 	case "minimal":
@@ -56,8 +58,8 @@ func themeCanvasBg(t Theme) string {
 }
 
 func TestThemeTokenContrast(t *testing.T) {
-	if len(themes) != 7 {
-		t.Fatalf("expected 7 themes, got %d", len(themes))
+	if len(themes) != 8 {
+		t.Fatalf("expected 8 themes, got %d", len(themes))
 	}
 	for _, th := range themes {
 		t.Run(th.Name, func(t *testing.T) {
@@ -124,11 +126,11 @@ func TestNoColorGlyphFallback(t *testing.T) {
 			t.Errorf("ANSI color sequence leaked in Ascii/NO_COLOR profile: %q", s)
 		}
 	}
-	if !strings.Contains(okTool, "●") || !strings.Contains(okTool, "✓") || !strings.Contains(okTool, "│") {
-		t.Errorf("ok tool missing glyph/rule fallback:\n%s", okTool)
+	if !strings.Contains(okTool, glyphOp) || !strings.Contains(okTool, "[OK]") || !strings.Contains(okTool, "│") {
+		t.Errorf("ok tool missing glyph/tag/rule fallback:\n%s", okTool)
 	}
-	if !strings.Contains(errTool, "✗") || !strings.Contains(errTool, "failed") || !strings.Contains(errTool, "│") {
-		t.Errorf("error tool missing glyph/rule fallback:\n%s", errTool)
+	if !strings.Contains(errTool, glyphOp) || !strings.Contains(errTool, "[ERR]") || !strings.Contains(errTool, "│") {
+		t.Errorf("error tool missing glyph/tag/rule fallback:\n%s", errTool)
 	}
 	if !strings.Contains(receipt, "──") || !strings.Contains(receipt, "✓") {
 		t.Errorf("receipt missing rule/glyph fallback:\n%s", receipt)

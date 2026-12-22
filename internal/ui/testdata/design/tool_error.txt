@@ -1,4 +1,4 @@
-✗ Bash  go test ./internal/ui  failed  1.4s
+▸ Bash  go test ./internal/ui  [ERR] 1.4s
   │ Exit code 1
   │ --- FAIL: TestTable (0.01s)
   │     table_test.go:42: overflowed width 80

@@ -105,37 +105,37 @@ No starter grid, no gradient title; the wordmark and ledger rules carry identity
 
 ## Task plan
 ### Phase 0 — Spec & baselines
-- [ ] Lock this doc as `docs/design-v2.md`; update `docs/design.md` or mark v1 as legacy reference.
-- [ ] Add v2 golden fixtures at 120/88/60/40 cols: user turn + assistant markdown + tool op + datasheet + error + approval + welcome + palette.
-- [ ] Add palette/contrast tests for `signal` (light + dark variants).
+- [x] Lock this doc as `docs/design-v2.md`; update `docs/design.md` or mark v1 as legacy reference.
+- [x] Add v2 golden fixtures at 120/88/60/40 cols: user turn + assistant markdown + tool op + datasheet + error + approval + welcome + palette.
+- [x] Add palette/contrast tests for `signal` (light + dark variants).
 
 ### Phase 1 — Theme & tokens
-- [ ] Add `Theme` `signal` as default first theme; map semantic tokens (content/label/meta/rule/accent/ops/datasheet/status); keep existing themes selectable.
-- [ ] Update `styles.go` helpers: segmented gauge (`▰▰▱`), bracketed tag (`[OK]`), ledger glyph set; remove/retire default teal assumptions in tests.
-- [ ] Ensure `NO_COLOR` and 16-colour profiles keep hierarchy through brackets/glyphs/rules.
+- [x] Add `Theme` `signal` as default first theme; map semantic tokens (content/label/meta/rule/accent/ops/datasheet/status); keep existing themes selectable.
+- [x] Update `styles.go` helpers: segmented gauge (`▰▰▱`), bracketed tag (`[OK]`), ledger glyph set; remove/retire default teal assumptions in tests.
+- [x] Ensure `NO_COLOR` and 16-colour profiles keep hierarchy through brackets/glyphs/rules.
 
 ### Phase 2 — Layout & identity
-- [ ] Two-line masthead (`header()`/`headerRule()`): wordmark + `[S#·T##]` + mode/model/effort; workspace strip with branch/context/tokens.
-- [ ] Move sidebar to **Left Index Rail** with numbered `[01]…[06]` sections; responsive hide <110 cols; update `sidebar` cache keys.
-- [ ] New boot-sheet welcome; remove legacy welcome remnants; update `view.go` layout constants and screen tests.
-- [ ] Status strip segmented; disconnected/busy/approval states in ledger vocabulary.
+- [x] Two-line masthead (`header()`/`headerRule()`): wordmark + `[S#·T##]` + mode/model/effort; workspace strip with branch/context/tokens.
+- [x] Move sidebar to **Left Index Rail** with numbered `[01]…[06]` sections; responsive hide <110 cols; update `sidebar` cache keys.
+- [x] New boot-sheet welcome; remove legacy welcome remnants; update `view.go` layout constants and screen tests.
+- [x] Status strip segmented; disconnected/busy/approval states in ledger vocabulary.
 
 ### Phase 3 — Transcript ledger
-- [ ] Turn numbering in `Model` (per-session `turnSeq`), pass into block rendering; render `▌ 01 YOU` / `◆ 01 AI` / `▸ OP 02`.
-- [ ] Tool ops: `[OK]/[ERR]/[RUN]` tags + duration + `│` result bay; adapt `render.go` tool/toolBody; keep folding footers.
-- [ ] Datasheets: restyle Table v2 header/band/rules for `signal`; keep numeric alignment, narrow stacked fallback, 12-row fold, clean pipe copy.
-- [ ] Receipts: ledger rule with turn/op number; diff line numbers/hunk bands tuned for new palette.
-- [ ] Selection: strip `▌/◆/▸/│/[OK]/[ERR]/[RUN]/turn index` on copy; extend selection tests for all block kinds and stacked tables.
+- [x] Turn numbering in `Model` (per-session `turnSeq`), pass into block rendering; render `▌ 01 YOU` / `◆ 01 AI` / `▸ OP 02`.
+- [x] Tool ops: `[OK]/[ERR]/[RUN]` tags + duration + `│` result bay; adapt `render.go` tool/toolBody; keep folding footers.
+- [x] Datasheets: restyle Table v2 header/band/rules for `signal`; keep numeric alignment, narrow stacked fallback, 12-row fold, clean pipe copy.
+- [x] Receipts: ledger rule with turn/op number; diff line numbers/hunk bands tuned for new palette.
+- [x] Selection: strip `▌/◆/▸/│/[OK]/[ERR]/[RUN]/turn index` on copy; extend selection tests for all block kinds and stacked tables.
 
 ### Phase 4 — Command deck
-- [ ] Composer styling: `❯` marker, mode tag on top rule, numbered queue rows.
-- [ ] Popup/picker/palette restyle: indexed rows, inverse copper selection band, `[key]` hint strip; permissions `[APPROVAL]` header; keep keyboard flow unchanged.
-- [ ] Help/onboarding/settings previews reflect v2; no new settings.
+- [x] Composer styling: `❯` marker, mode tag on top rule, numbered queue rows.
+- [x] Popup/picker/palette restyle: indexed rows, inverse copper selection band, `[key]` hint strip; permissions `[APPROVAL]` header; keep keyboard flow unchanged.
+- [x] Help/onboarding/settings previews reflect v2; no new settings.
 
 ### Phase 5 — Verification & docs
-- [ ] Update golden snapshots + regenerate demo GIF/screenshots (`docs/record.sh`).
-- [ ] `go vet ./...`, `go test ./...`; screen tests 40–200 cols with Thai/emoji/SARA; `NO_COLOR` test; benchmark within +15%.
-- [ ] Update README/docs/design.md? -> design-v2; CHANGELOG Unreleased `Changed` entry.
+- [x] Update golden snapshots + regenerate demo GIF/screenshots (`docs/record.sh`).
+- [x] `go vet ./...`, `go test ./...`; screen tests 40–200 cols with Thai/emoji/SARA; `NO_COLOR` test; benchmark within +15%.
+- [x] Update README/docs/design.md? -> design-v2; CHANGELOG Unreleased `Changed` entry.
 - [ ] Before/after comparison screenshots for review; check copy-paste transcript manually.
 
 ## Acceptance criteria

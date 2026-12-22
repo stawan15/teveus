@@ -27,6 +27,8 @@ type session struct {
 	todos    map[string]any
 	tasks    []task
 	turnFrom int
+	turnSeq  int
+	opSeq    int
 
 	busy      bool
 	queue     []string
@@ -63,6 +65,7 @@ func (m *Model) save() {
 	s := m.sessions[m.cur]
 	s.client, s.gen = m.client, m.gen
 	s.blocks, s.tools, s.stream, s.todos, s.tasks, s.turnFrom = m.blocks, m.tools, m.stream, m.todos, m.tasks, m.turnFrom
+	s.turnSeq, s.opSeq = m.turnSeq, m.opSeq
 	s.queue = m.queue
 	s.busy, s.phase, s.turnStart, s.perms = m.busy, m.phase, m.turnStart, m.perms
 	s.sessionID, s.model, s.mode = m.sessionID, m.model, m.mode
@@ -80,6 +83,7 @@ func (m *Model) load() {
 	s := m.sessions[m.cur]
 	m.client, m.gen = s.client, s.gen
 	m.blocks, m.tools, m.stream, m.todos, m.tasks, m.turnFrom = s.blocks, s.tools, s.stream, s.todos, s.tasks, s.turnFrom
+	m.turnSeq, m.opSeq = s.turnSeq, s.opSeq
 	m.queue = s.queue
 	m.busy, m.phase, m.turnStart, m.perms = s.busy, s.phase, s.turnStart, s.perms
 	m.sessionID, m.model, m.mode = s.sessionID, s.model, s.mode
@@ -199,18 +203,18 @@ func (m *Model) tabStrip() string {
 		if r := []rune(title); len(r) > label {
 			title = string(r[:label-1]) + "…"
 		}
-		num := strconv.Itoa(i + 1)
-		cell := sFaint.Render(num) + " " + sDim.Render(title)
+		num := fmt.Sprintf("[%d]", i+1)
+		cell := sMeta.Render(num) + " " + sLabel.Render(title)
 		if i == m.cur {
-			cell = sAccent.Bold(true).Render(num) + " " + sText.Bold(true).Render(title)
+			cell = sAccent.Bold(true).Render(num) + " " + sContent.Bold(true).Render(title)
 		}
 		switch {
 		case waiting:
-			cell += " " + sYellow.Bold(true).Render("!")
+			cell += " " + sYellow.Bold(true).Render("[!]")
 		case busy:
-			cell += " " + sAccent.Render("●")
+			cell += " " + sOpRun.Render("[RUN]")
 		}
-		sb.WriteString(cell + "   ")
+		sb.WriteString(cell + sRule.Render(" │ "))
 	}
 	return ansi.Truncate(sb.String(), pw, "")
 }

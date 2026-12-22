@@ -1,4 +1,4 @@
-● Bash  go test ./...  ✓ 2.1s
+▸ Bash  go test ./...  [OK] 2.1s
   │ ok   pkg/service01    0.03s
   │ ok   pkg/service02    0.06s
   │ ok   pkg/service03    0.09s

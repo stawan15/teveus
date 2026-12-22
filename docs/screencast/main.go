@@ -265,6 +265,21 @@ func drawSpecial(img *image.RGBA, x, y, w, h int, r rune, c color.RGBA, scale in
 		arc(1, -1)
 	case '╯':
 		arc(-1, -1)
+	case '┌':
+		hline(cx-light/2, x+w, light)
+		vline(cy-light/2, y+h, light)
+	case '┐':
+		hline(x, cx+light/2+1, light)
+		vline(cy-light/2, y+h, light)
+	case '└':
+		hline(cx-light/2, x+w, light)
+		vline(y, cy+light/2+1, light)
+	case '┘':
+		hline(x, cx+light/2+1, light)
+		vline(y, cy+light/2+1, light)
+	case '▚':
+		fill(img, image.Rect(x, y, cx, cy), c)
+		fill(img, image.Rect(cx, cy, x+w, y+h), c)
 	case '⎿': // tool output gutter: down then right
 		fill(img, image.Rect(x+w/3, y, x+w/3+light, y+h*2/3), c)
 		fill(img, image.Rect(x+w/3, y+h*2/3-light, x+w, y+h*2/3), c)

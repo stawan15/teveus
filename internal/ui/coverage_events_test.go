@@ -123,7 +123,7 @@ func TestPermissionRequestWaitsForAnAnswer(t *testing.T) {
 		t.Fatalf("%d prompts waiting", len(m.perms))
 	}
 	// The status bar says so, and the keys are offered.
-	if !strings.Contains(ansiStripped(m.statusBar()), "approval") {
+	if !strings.Contains(strings.ToLower(ansiStripped(m.statusBar())), "approval") {
 		t.Fatalf("status bar = %q", ansiStripped(m.statusBar()))
 	}
 
@@ -240,7 +240,7 @@ func TestResultCountsTokensAndEndsTheTurn(t *testing.T) {
 		t.Fatal("the turn never ended")
 	}
 	text := allText(m)
-	if !strings.Contains(text, "Worked for") || !strings.Contains(text, "500 in") {
+	if !strings.Contains(text, "1.5s") || !strings.Contains(text, "500 in") {
 		t.Fatalf("footer = %q", text)
 	}
 }

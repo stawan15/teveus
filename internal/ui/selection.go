@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -116,6 +117,8 @@ func gutterWidth(plain string, allowTable bool) int {
 		barLen = len("▏")
 	case strings.HasPrefix(rest, "⎿"):
 		barLen = len("⎿")
+	case strings.HasPrefix(rest, "❯"):
+		barLen = len("❯")
 	default:
 		return 0
 	}
@@ -143,8 +146,8 @@ func (m *Model) gutterCol(line int) int {
 // handleMouse: wheel scrolls; left button selects; a click without a drag
 // toggles the tool card under it.
 func (m *Model) handleMouse(msg tea.MouseMsg) tea.Cmd {
-	row := msg.Y - m.topHeight() // header + hairline divider + optional tab strip
-	col := msg.X                 // transcript sits on the left canvas starting at column 0
+	row := msg.Y - m.topHeight() // masthead + hairline divider + optional tab strip
+	col := msg.X - m.sideW       // transcript sits right of the Left Index Rail
 	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && col >= 0 && len(m.queue) > 0 && !m.pop.open() && len(m.perms) == 0 {
 		lines := strings.Count(m.bottomFitted(), "\n") + 1
 		qLines := strings.Count(m.queueView(), "\n") + 1
@@ -270,7 +273,7 @@ func (m *Model) selectWord(p point) {
 	if p.col >= len(runes) || unicode.IsSpace(runes[p.col]) {
 		return
 	}
-	word := func(r rune) bool { return !unicode.IsSpace(r) && !strings.ContainsRune("│┃⎿()[]{}\"'`,;", r) }
+	word := func(r rune) bool { return !unicode.IsSpace(r) && !strings.ContainsRune("│┃⎿❯▌◆▸◇()[]{}\"'`,;", r) }
 	from, to := p.col, p.col
 	for from > 0 && word(runes[from-1]) {
 		from--
@@ -417,8 +420,38 @@ func (m *Model) selectedText() string {
 			lines[i] = spacesToTabs(lines[i])
 		}
 	}
+	lines = cleanCopiedLedger(lines)
 	lines = cleanCopiedTable(lines)
 	return strings.Trim(strings.Join(lines, "\n"), "\n")
+}
+
+var (
+	ledgerTurnHeadRe = regexp.MustCompile(`^(?:(?:▌|◆)\s+)?\d{2}\s+(?:YOU|AI)$`)
+	ledgerTableTagRe = regexp.MustCompile(`^\[TABLE\s+\d{2}\](?:\s+DATA)?$`)
+	ledgerOpHeadRe   = regexp.MustCompile(`^(?:▸|◇|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])\s+OP\s+\d{2}\s+`)
+	ledgerOpStatusRe = regexp.MustCompile(`\s+\[(?:OK|ERR|RUN)\](?:\s+\d+(?:\.\d+)?s)?(?:\s+\[\^O\])?$`)
+	ledgerReceiptRe  = regexp.MustCompile(`^──\s+✓\s+.*─{2,}$`)
+)
+
+// cleanCopiedLedger strips display-only Signal Ledger chrome (turn badges,
+// datasheet labels, op indices, status brackets, and receipt rules) so copied
+// text stays pure.
+func cleanCopiedLedger(lines []string) []string {
+	out := make([]string, 0, len(lines))
+	for _, l := range lines {
+		t := strings.TrimSpace(l)
+		if ledgerTurnHeadRe.MatchString(t) || ledgerTableTagRe.MatchString(t) || ledgerReceiptRe.MatchString(t) {
+			continue
+		}
+		if ledgerOpHeadRe.MatchString(t) {
+			cleaned := ledgerOpHeadRe.ReplaceAllString(t, "")
+			cleaned = ledgerOpStatusRe.ReplaceAllString(cleaned, "")
+			out = append(out, cleaned)
+			continue
+		}
+		out = append(out, l)
+	}
+	return out
 }
 
 func isBoxTableBorder(s string) (kind byte, ok bool) {

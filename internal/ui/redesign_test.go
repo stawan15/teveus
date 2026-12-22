@@ -260,3 +260,13 @@ func TestCaptureTelemetryPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestToolPathUsesForwardSlashes(t *testing.T) {
+	r := &renderer{cwd: "/proj/teveus"}
+	if got := r.rel("/proj/teveus/internal/pricing/cart.go"); got != "internal/pricing/cart.go" {
+		t.Fatalf("relative tool path = %q, want forward-slash path", got)
+	}
+	if got := r.rel("/other/root/file.go"); strings.Contains(got, "\\") {
+		t.Fatalf("absolute tool path = %q, want forward slashes", got)
+	}
+}

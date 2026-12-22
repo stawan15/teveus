@@ -56,8 +56,13 @@ func (m *Model) handleSliderKey(k tea.KeyMsg) tea.Cmd {
 
 func (m *Model) sliderView() string {
 	p := &m.pop
-	width := max(m.paneW()-2, 16)
-	inner := max(width-4, 8)
+	leftPad, contentW := m.contentGeom()
+	width := max(contentW-2, 16)
+	if m.paneW() < 24 {
+		width = max(m.paneW()-2, 16)
+		leftPad = 0
+	}
+	inner := max(width-2, 8)
 	n := len(p.list)
 	colors := p.colors
 	if len(colors) != n {
@@ -127,7 +132,7 @@ func (m *Model) sliderView() string {
 		w := ansi.StringWidth(c.label)
 		switch {
 		case i == p.sel:
-			styled, w = pill(c.label, cur), w+2
+			styled = pill(c.label, cur)
 		case i < p.sel:
 			styled = lipgloss.NewStyle().Foreground(colors[i]).Render(c.label)
 		default:
@@ -157,9 +162,13 @@ func (m *Model) sliderView() string {
 		dot := lipgloss.NewStyle().Foreground(cur).Render("● ")
 		lines = append(lines, "", dot+sText.Width(inner-2).Render(termSafe(c.desc)))
 	}
-	// Sharp command-deck frame in the chosen level's colour.
-	return lipgloss.NewStyle().Border(lipgloss.NormalBorder()).BorderForeground(cur).
-		Padding(0, 1).Width(width).Render(fitWidth(strings.Join(lines, "\n"), inner))
+	// Sharp frame in the chosen level's colour.
+	box := lipgloss.NewStyle().Border(lipgloss.NormalBorder()).BorderForeground(cur).
+		Padding(0, 1).Width(width)
+	if leftPad > 0 {
+		box = box.MarginLeft(leftPad)
+	}
+	return box.Render(fitWidth(strings.Join(lines, "\n"), inner))
 }
 
 // spectrum gives n level colours from the theme, cool to hot:

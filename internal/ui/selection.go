@@ -134,13 +134,24 @@ func gutterWidth(plain string, allowTable bool) int {
 }
 
 // gutterCol returns the column where selectable content begins on line i,
-// skipping any leading UI gutter border.
+// skipping the centered reading-column margin and any leading UI gutter bar.
 func (m *Model) gutterCol(line int) int {
 	allowTable := false
 	if b := m.blockAt(line); b != nil && (b.kind == kindUser || b.kind == kindTool || b.kind == kindCmdOut) {
 		allowTable = true
 	}
-	return gutterWidth(m.plainLine(line), allowTable)
+	plain := m.plainLine(line)
+	leadPad := 0
+	if m.w > 0 {
+		lp, _ := m.contentGeom()
+		for leadPad < lp && leadPad < len(plain) && plain[leadPad] == ' ' {
+			leadPad++
+		}
+	}
+	if gw := gutterWidth(plain[leadPad:], allowTable); gw > 0 {
+		return leadPad + gw
+	}
+	return leadPad
 }
 
 // handleMouse: wheel scrolls; left button selects; a click without a drag
@@ -274,7 +285,7 @@ func (m *Model) selectWord(p point) {
 		return
 	}
 	word := func(r rune) bool {
-		return !unicode.IsSpace(r) && !strings.ContainsRune("│┃⎿❯▌◆▸◇()[]{}\"'`,;", r)
+		return !unicode.IsSpace(r) && !strings.ContainsRune("│┃⎿❯▌▸◇()[]{}\"'`,;", r)
 	}
 	from, to := p.col, p.col
 	for from > 0 && word(runes[from-1]) {
@@ -332,7 +343,8 @@ func (m *Model) softWrapped(i int) bool {
 		return false
 	}
 	w := ansi.StringWidth(cur)
-	if w < min(m.chatW-3, 120)-3 {
+	leftPad, contentW := m.contentGeom()
+	if w < leftPad+contentW-3 {
 		return false // not padded to the wrap width, so it ended on its own
 	}
 	word, _, _ := strings.Cut(next, " ")
@@ -428,26 +440,23 @@ func (m *Model) selectedText() string {
 }
 
 var (
-	ledgerTurnHeadRe = regexp.MustCompile(`^(?:(?:▌|◆)\s+)?\d+\s+(?:YOU|AI)$`)
-	ledgerTableTagRe = regexp.MustCompile(`^\[TABLE\s+\d+\](?:\s+DATA)?$`)
-	ledgerOpHeadRe   = regexp.MustCompile(`^(?:▸|◇|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])\s+OP\s+\d+\s+`)
-	ledgerOpStatusRe = regexp.MustCompile(`\s+\[(?:OK|ERR|RUN)\](?:\s+\d+(?:\.\d+)?s)?(?:\s+\[\^O\])?$`)
-	ledgerReceiptRe  = regexp.MustCompile(`^──\s+✓\s+`)
+	opHeadRe  = regexp.MustCompile(`^(?:▸|◇|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])\s+`)
+	opTailRe  = regexp.MustCompile(`\s+(?:✓|✗\s+failed|running)(?:\s+\d+(?:\.\d+)?[sm](?:\d+s)?)?(?:\s+\^O)?$`)
+	receiptRe = regexp.MustCompile(`^✓\s+\d+(?:\.\d+)?[sm](?:\d+s)?(?:\s+·|$)`)
 )
 
-// cleanCopiedLedger strips display-only Signal Ledger chrome (turn badges,
-// datasheet labels, op indices, status brackets, and receipt rules) so copied
-// text stays pure.
+// cleanCopiedLedger strips display-only chrome (tool glyphs, status tails,
+// and turn receipt lines) so copied text stays pure.
 func cleanCopiedLedger(lines []string) []string {
 	out := make([]string, 0, len(lines))
 	for _, l := range lines {
 		t := strings.TrimSpace(l)
-		if ledgerTurnHeadRe.MatchString(t) || ledgerTableTagRe.MatchString(t) || ledgerReceiptRe.MatchString(t) {
+		if receiptRe.MatchString(t) {
 			continue
 		}
-		if ledgerOpHeadRe.MatchString(t) {
-			cleaned := ledgerOpHeadRe.ReplaceAllString(t, "")
-			cleaned = ledgerOpStatusRe.ReplaceAllString(cleaned, "")
+		if opHeadRe.MatchString(t) {
+			cleaned := opHeadRe.ReplaceAllString(t, "")
+			cleaned = opTailRe.ReplaceAllString(cleaned, "")
 			out = append(out, cleaned)
 			continue
 		}

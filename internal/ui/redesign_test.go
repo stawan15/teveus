@@ -109,6 +109,7 @@ func TestSmartApprovalAvoidsDuplicateDiff(t *testing.T) {
 func TestSubagentLiveTelemetryAndRail(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	m := New(Config{Dark: true})
+	m.settings.ShowSide = true
 	m.engine, m.model = "api", "haiku-4-5-20251001"
 	m.Update(tea.WindowSizeMsg{Width: 132, Height: 38})
 	m.busy, m.phase = true, "Running Task"
@@ -126,7 +127,7 @@ func TestSubagentLiveTelemetryAndRail(t *testing.T) {
 	})
 	m.refresh()
 	view := ansi.Strip(m.View())
-	for _, want := range []string{"AGENTS", "1 active", "Inspect auth flow", "Grep oauth", "◇ 1 agent"} {
+	for _, want := range []string{"Agents", "1 active", "Inspect auth flow", "Grep oauth", "◇ 1 agent"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("missing %q in active subagent view:\n%s", want, view)
 		}
@@ -139,14 +140,15 @@ func TestSubagentLiveTelemetryAndRail(t *testing.T) {
 	})
 	m.refresh()
 	doneView := ansi.Strip(m.View())
-	if !strings.Contains(doneView, "1 done") || !strings.Contains(doneView, "◇ OP 01  Task") {
-		t.Fatalf("expected completed subagent badge and ◇ OP 01 Task card:\n%s", doneView)
+	if !strings.Contains(doneView, "1 done") || !strings.Contains(doneView, "◇ Task") {
+		t.Fatalf("expected completed subagent badge and ◇ Task card:\n%s", doneView)
 	}
 }
 
 func TestPerTurnReceiptAndTouchedFiles(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	m := New(Config{Dark: true})
+	m.settings.ShowSide = true
 	m.engine, m.model = "api", "haiku-4-5-20251001"
 	m.Update(tea.WindowSizeMsg{Width: 132, Height: 38})
 	m.busy = true
@@ -172,7 +174,7 @@ func TestPerTurnReceiptAndTouchedFiles(t *testing.T) {
 	})
 	m.refresh()
 	view := ansi.Strip(m.View())
-	for _, want := range []string{"FILES", "cart.go", "+1 -1", "OP 01", "4.2s", "18.9k in", "312 out", "78% cached", "$0.015", "1 tool"} {
+	for _, want := range []string{"Files", "cart.go", "+1 -1", "4.2s", "18.9k in", "312 out", "78% cached", "$0.015", "1 tool"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("missing %q in turn receipt / rail view:\n%s", want, view)
 		}

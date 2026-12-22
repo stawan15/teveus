@@ -109,17 +109,24 @@ func TestTurnsAreSeparatedByARule(t *testing.T) {
 	m := New(Config{Dark: true})
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	m.add(&block{kind: kindUser, text: "one"})
-	m.add(&block{kind: kindTurnEnd, text: "done"})
+	m.add(&block{kind: kindTurnEnd, text: "2.1s · 1 tool"})
 	m.add(&block{kind: kindUser, text: "two"})
 	m.refresh()
-	rules := 0
-	for _, l := range m.lines {
-		if strings.Contains(ansi.Strip(l), "────────") {
-			rules++
+	var receiptIdx, secondUserIdx = -1, -1
+	for i, l := range m.lines {
+		p := ansi.Strip(l)
+		if strings.Contains(p, "────────") {
+			t.Fatalf("unexpected heavy ledger rule between turns: %q", p)
+		}
+		if strings.Contains(p, "✓ 2.1s") {
+			receiptIdx = i
+		}
+		if strings.Contains(p, "▌ two") {
+			secondUserIdx = i
 		}
 	}
-	if rules != 1 {
-		t.Fatalf("%d rules between two turns", rules)
+	if receiptIdx < 0 || secondUserIdx <= receiptIdx+1 {
+		t.Fatalf("expected quiet blank-line separation between turns (receipt=%d, second=%d)", receiptIdx, secondUserIdx)
 	}
 }
 

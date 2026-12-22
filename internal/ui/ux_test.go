@@ -52,8 +52,8 @@ func TestHelpAndSettings(t *testing.T) {
 	// toggle "Sidebar" (2nd row) and stay in the list
 	press(m, "down")
 	press(m, "enter")
-	if !m.settings.HideSide || m.pop.title != "Settings" || m.pop.sel != 1 {
-		t.Fatalf("sidebar=%v title=%q sel=%d", m.settings.HideSide, m.pop.title, m.pop.sel)
+	if !m.settings.ShowSide || m.pop.title != "Settings" || m.pop.sel != 1 {
+		t.Fatalf("sidebar=%v title=%q sel=%d", m.settings.ShowSide, m.pop.title, m.pop.sel)
 	}
 }
 

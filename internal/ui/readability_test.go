@@ -17,8 +17,8 @@ func replyLines(t *testing.T, md string, width int) []string {
 	return lines
 }
 
-// Heading rank has to be readable without reading the words: an h2 is set in
-// capitals, and the "## " glamour printed in front of it is gone.
+// Heading rank has to be readable without reading the words: markdown "## "
+// marks are gone, and H2 preserves the author's case instead of uppercasing.
 func TestHeadingRankIsVisible(t *testing.T) {
 	lines := replyLines(t, "# Title\n\n## A Section\n\ntext\n\n### A Detail\n\nmore\n", 60)
 	var h1, h2, h3 string
@@ -26,7 +26,7 @@ func TestHeadingRankIsVisible(t *testing.T) {
 		switch {
 		case l == " Title" || strings.HasPrefix(l, "Title"):
 			h1 = l
-		case strings.Contains(l, "SECTION"):
+		case strings.Contains(l, "A Section"):
 			h2 = l
 		case strings.Contains(l, "A Detail"):
 			h3 = l
@@ -38,8 +38,8 @@ func TestHeadingRankIsVisible(t *testing.T) {
 	if strings.Contains(h2, "##") {
 		t.Errorf("the heading still carries its markdown mark: %q", h2)
 	}
-	if h2 != strings.ToUpper(h2) {
-		t.Errorf("an h2 isn't set apart from body text: %q", h2)
+	if h2 == strings.ToUpper(h2) {
+		t.Errorf("an h2 must preserve author's case (no Upper conversion): %q", h2)
 	}
 }
 

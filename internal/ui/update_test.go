@@ -68,7 +68,7 @@ func TestDailyUpdateCheckAsksFirst(t *testing.T) {
 		t.Fatalf("hits=%d popup=%q", *hits, m.pop.title)
 	}
 	view := strings.Join(strings.Fields(ansi.Strip(m.View())), " ")
-	for _, want := range []string{"[0.3.1] → [0.3.2]", "What's new", "Faster startup", "A new theme", "A crash", "Update now", "Later", "Skip 0.3.2", "Stop checking for updates"} {
+	for _, want := range []string{"0.3.1 → 0.3.2", "What's new", "Faster startup", "A new theme", "A crash", "Update now", "Later", "Skip 0.3.2", "Stop checking for updates"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("missing %q:\n%s", want, view)
 		}

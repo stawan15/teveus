@@ -2,7 +2,7 @@ Summary
 
 Updated the design guide and styles.go.
 
-CHANGES
+Changes
 
 ▎ Always prefer semantic tokens over faint text for readable results.
 

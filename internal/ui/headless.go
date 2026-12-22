@@ -28,9 +28,9 @@ type HeadlessResult struct {
 }
 
 // RunHeadless sends one prompt without the UI, using the same engine as the
-// app, and prints the reply (or JSON with asJSON). Tool calls
-// that would need approval are denied: pick -mode acceptEdits or auto to let
-// them run.
+// app, and prints the reply (or JSON with asJSON). It defaults to -mode auto;
+// pass -mode plan for a read-only run. Tools blocked by safety guards or deny
+// rules are denied.
 func RunHeadless(cfg Config, prompt string, asJSON bool, stdout, stderr io.Writer) error {
 	cfg.Headless = true
 	m := New(cfg)
@@ -82,7 +82,7 @@ func RunHeadless(cfg Config, prompt string, asJSON bool, stdout, stderr io.Write
 			}
 		case *backend.PermissionRequest:
 			res.Denied = append(res.Denied, e.ToolName)
-			fmt.Fprintf(stderr, "denied %s: it needs approval (run with -mode acceptEdits or -mode auto)\n", e.ToolName)
+			fmt.Fprintf(stderr, "denied %s: it needs approval\n", e.ToolName)
 			m.client.Deny(e, "This run is non-interactive and the user didn't allow this tool. Continue without it, or say what you'd need.")
 		case backend.Exited:
 			if !e.Requested {

@@ -1,0 +1,30 @@
+ ▚ TEVEUS  /proj/teveus · main                                                     AUTO
+────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+           ▚ TEVEUS  quiet terminal coding assistant                  v0.42.0
+           ──────────────────────────────────────────────────────────────────
+             workspace  /proj/teveus        branch  main
+             engine     not connected                                 /login
+             mode       auto                keys    ? help · ctrl+k palette
+           ──────────────────────────────────────────────────────────────────
+             ❯ type a request, @ file, / command, ! shell
+
+
+
+
+
+
+
+
+
+
+  ┃ ❯ type a request, @ file, / command, ! shell
+  offline · /login                                     /login connect · ctrl+k palette

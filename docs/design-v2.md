@@ -1,4 +1,6 @@
-# Design v2 — Signal Ledger
+# Design v2 — Signal Ledger (previous identity)
+
+> **Note:** Superseded by [design-v3.md](design-v3.md) (*Quiet Signal*), which keeps the `▚` mark and Ink & Signal palette while removing bracket/ledger chrome for calmer readability.
 
 ## Why v2
 v0.40.0 made the TUI clean, legible and terminal-native, but still **generic**: a quiet editorial transcript with thin rules, a right-hand text sidebar and a teal/violet accent that looks like many other AI terminals. The identity lives mostly in the welcome screen; during real work the interface could be any chat TUI.

@@ -37,9 +37,9 @@ func TestTogglesFlipAndSaySo(t *testing.T) {
 		t.Fatal("details didn't toggle back")
 	}
 
-	m.settings.HideSide = false
+	m.settings.ShowSide = true
 	m.toggleSidebar()
-	if !m.settings.HideSide {
+	if m.settings.ShowSide {
 		t.Fatal("sidebar didn't hide")
 	}
 

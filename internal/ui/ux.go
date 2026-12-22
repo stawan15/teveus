@@ -18,7 +18,7 @@ func (m *Model) openHelp() {
 		{"Find anything", "/", "slash commands (e.g. /q to quit)"},
 		{"Find anything", "@", "attach a file by name"},
 		{"Find anything", "?  or F1", "this help"},
-		{"Work", "shift+tab", "permission mode: ask first → auto-edit → plan only → autopilot"},
+		{"Work", "shift+tab", "permission mode: auto ↔ plan"},
 		{"Work", "!command", "run a shell command, e.g. !npm test"},
 		{"Work", "/undo", "undo the last turn's file changes"},
 		{"Work", "/rewind", "review what changed, then restore files and conversation to an earlier turn"},
@@ -61,7 +61,7 @@ func (m *Model) openSettingsAt(sel int) {
 		run                 func(m *Model) tea.Cmd
 	}{
 		{"Experience", "Theme", theme.Name, func(m *Model) tea.Cmd { m.openThemePicker(); return nil }},
-		{"Layout", "Sidebar", onOff(!m.settings.HideSide), func(m *Model) tea.Cmd { return m.toggleSidebar() }},
+		{"Layout", "Sidebar", onOff(m.settings.ShowSide), func(m *Model) tea.Cmd { return m.toggleSidebar() }},
 		{"Layout", "Tool output expanded", onOff(m.r.expand), func(m *Model) tea.Cmd { return m.toggleDetails() }},
 		{"Layout", "Mouse (scroll, select, click)", onOff(!m.settings.NoMouse), func(m *Model) tea.Cmd { return m.toggleMouse() }},
 		{"AI", "Model", orDefault(shortModel(m.model)), func(m *Model) tea.Cmd { m.openModelPicker(); return nil }},

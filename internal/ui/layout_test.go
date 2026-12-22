@@ -13,7 +13,7 @@ import (
 func TestInputBoxEdgesAlign(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	for _, w := range []int{60, 100, 137} {
-		for _, mode := range []string{"default", "acceptEdits", "plan", "auto"} {
+		for _, mode := range []string{"auto", "plan"} {
 			m := New(Config{Dark: true})
 			m.mode = mode
 			m.Update(tea.WindowSizeMsg{Width: w, Height: 30})

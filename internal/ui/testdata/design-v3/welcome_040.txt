@@ -1,0 +1,16 @@
+ ▚ TEVEUS
+────────────────────────────────────────
+
+   ▚ TEVEUS                   v0.42.0
+   ──────────────────────────────────
+     workspace  /proj/teveus
+     branch     main
+     engine     offline   /login
+     mode       auto
+     keys       ? help · ctrl+k
+   ──────────────────────────────────
+     ❯ @ file · / cmd · ! shell
+
+
+ ┃ ❯ type a request, @ file, /
+ offline · /login

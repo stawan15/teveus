@@ -27,7 +27,7 @@ func TestInputBoxFollowsItsContents(t *testing.T) {
 	}
 	two := m.inputView()
 
-	m.setMode("acceptEdits")
+	m.setMode("plan")
 	if got := m.inputView(); got == two {
 		t.Fatal("the mode label did not change the box")
 	}

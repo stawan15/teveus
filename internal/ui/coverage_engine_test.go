@@ -239,7 +239,7 @@ func TestTightenConfigFixesPermissions(t *testing.T) {
 func TestSidebarAndStatusSurviveEveryWidth(t *testing.T) {
 	// A narrow terminal must not lose the sidebar's content or panic.
 	m := testModel(t)
-	m.settings.HideSide = false
+	m.settings.ShowSide = true
 	m.add(&block{kind: kindUser, text: "hello"})
 	m.settings.Effort = "max"
 	for _, w := range []int{40, 60, 80, 100, 120, 200} {

@@ -179,7 +179,7 @@ func (m *Model) openPalette() {
 		{group: "model", label: "Reasoning effort", desc: m.effort() + " · how hard the model thinks", key: "/effort", run: run(func(m *Model) tea.Cmd { m.openEffortSlider(); return nil })},
 		{group: "model", label: "Permission mode…", desc: modeLabel(m.mode), key: "shift+tab", run: run(func(m *Model) tea.Cmd { m.openModePicker(); return nil })},
 		{group: "view", label: "Theme…", desc: theme.Name, key: "/theme", run: run(func(m *Model) tea.Cmd { m.openThemePicker(); return nil })},
-		{group: "view", label: "Toggle sidebar", desc: onOff(!m.settings.HideSide), badge: onBadge(!m.settings.HideSide), key: "ctrl+b", run: run(func(m *Model) tea.Cmd { return m.toggleSidebar() })},
+		{group: "view", label: "Toggle sidebar", desc: onOff(m.settings.ShowSide), badge: onBadge(m.settings.ShowSide), key: "ctrl+b", run: run(func(m *Model) tea.Cmd { return m.toggleSidebar() })},
 		{group: "view", label: "Toggle tool details", desc: onOff(m.r.expand), badge: onBadge(m.r.expand), key: "ctrl+o", run: run(func(m *Model) tea.Cmd { return m.toggleDetails() })},
 		{group: "view", label: "Toggle mouse capture", desc: onOff(!m.settings.NoMouse) + " · off lets you select text", badge: onBadge(!m.settings.NoMouse), key: "/mouse", run: run(func(m *Model) tea.Cmd { return m.toggleMouse() })},
 		{group: "app", label: "Settings…", desc: "theme, layout, AI", key: "/settings", run: run(func(m *Model) tea.Cmd { m.openSettings(); return nil })},

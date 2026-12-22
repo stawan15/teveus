@@ -145,7 +145,7 @@ func TestUndoResumeAndShell(t *testing.T) {
 		`{"choices":[{"delta":{"content":"Made new.txt."}}]}`,
 	}
 
-	h := newHarness(t, Config{Cwd: dir, Model: "custom/m1", Mode: "acceptEdits", Dark: true})
+	h := newHarness(t, Config{Cwd: dir, Model: "custom/m1", Mode: "auto", Dark: true})
 	h.until("ready", func() bool { return h.m.sessionID != "" && len(h.m.models) > 0 })
 	h.typ("make new.txt")
 	h.enter()
@@ -226,7 +226,7 @@ func TestRewindToEarlierTurn(t *testing.T) {
 		`{"choices":[{"delta":{"content":"Made second.txt."}}]}`,
 	}
 
-	h := newHarness(t, Config{Cwd: dir, Model: "custom/m1", Mode: "acceptEdits", Dark: true})
+	h := newHarness(t, Config{Cwd: dir, Model: "custom/m1", Mode: "auto", Dark: true})
 	h.until("ready", func() bool { return h.m.sessionID != "" && len(h.m.models) > 0 })
 
 	h.typ("first prompt")
@@ -355,7 +355,7 @@ func TestRewindReviewWithoutFileChanges(t *testing.T) {
 		`{"choices":[{"delta":{"content":"Only talked."}}]}`,
 	}
 
-	h := newHarness(t, Config{Cwd: dir, Model: "custom/m1", Mode: "acceptEdits", Dark: true})
+	h := newHarness(t, Config{Cwd: dir, Model: "custom/m1", Mode: "auto", Dark: true})
 	h.until("ready", func() bool { return h.m.sessionID != "" && len(h.m.models) > 0 })
 	h.typ("first prompt")
 	h.enter()

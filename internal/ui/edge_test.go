@@ -67,6 +67,7 @@ func TestMarkdownBlocksShareOneEdge(t *testing.T) {
 func TestFrameKeepsTheSidebarEdge(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	m := New(Config{Dark: true})
+	m.settings.ShowSide = true
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 45})
 	m.add(&block{kind: kindUser, text: "hi"})
 	m.add(&block{kind: kindAssistant, text: "## heading\n\n| a | b |\n|---|---|\n| 1 | 2 |\n"})

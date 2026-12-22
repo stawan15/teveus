@@ -203,18 +203,18 @@ func (m *Model) tabStrip() string {
 		if r := []rune(title); len(r) > label {
 			title = string(r[:label-1]) + "…"
 		}
-		num := fmt.Sprintf("[%d]", i+1)
+		num := strconv.Itoa(i + 1)
 		cell := sMeta.Render(num) + " " + sLabel.Render(title)
 		if i == m.cur {
 			cell = sAccent.Bold(true).Render(num) + " " + sContent.Bold(true).Render(title)
 		}
 		switch {
 		case waiting:
-			cell += " " + sYellow.Bold(true).Render("[!]")
+			cell += " " + sYellow.Bold(true).Render("!")
 		case busy:
-			cell += " " + sOpRun.Render("[RUN]")
+			cell += " " + sAccent.Render(m.r.spin)
 		}
-		sb.WriteString(cell + sRule.Render(" │ "))
+		sb.WriteString(cell + "   ")
 	}
 	return ansi.Truncate(sb.String(), pw, "")
 }

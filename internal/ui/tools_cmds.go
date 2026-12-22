@@ -197,11 +197,8 @@ func (m *Model) reviewRewind(eng *agent.Engine, p agent.RewindPoint, points []ag
 		m.note(err.Error(), false)
 		return nil
 	}
-	mg := m.paneMargin()
-	if m.paneW() < 24 {
-		mg = 0
-	}
-	inner := max(m.paneW()-mg*2-6, 20)
+	_, contentW := m.contentGeom()
+	inner := max(contentW-4, 20)
 	maxDiffLines := max(3, min(10, m.h-16))
 	cs := make([]choice, 0, len(prev.Files)+1)
 	byPath := map[string]agent.RewindFile{}

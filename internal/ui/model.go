@@ -22,7 +22,7 @@ import (
 type Config struct {
 	Cwd      string
 	Model    string
-	Mode     string // permission mode override ("default", "acceptEdits", "plan", "auto")
+	Mode     string // permission mode override ("auto", "plan"; legacy values normalise to "auto")
 	Resume   string // resume a session by ID
 	Dark     bool
 	Theme    string // overrides the saved theme when set
@@ -33,7 +33,16 @@ type Config struct {
 	AskTrust bool      // this folder hasn't been trusted yet (set by main; trust.go)
 }
 
-var modes = []string{"default", "acceptEdits", "plan", "auto"}
+var modes = []string{"auto", "plan"}
+
+// normalizeMode maps empty or legacy mode names to the two v3 modes:
+// "plan" (read-only) and "auto" (default).
+func normalizeMode(mode string) string {
+	if mode == "plan" {
+		return "plan"
+	}
+	return "auto"
+}
 
 type Model struct {
 	cfg        Config
@@ -216,10 +225,7 @@ func New(cfg Config) *Model {
 	if cwd == "" {
 		cwd, _ = os.Getwd()
 	}
-	mode := cfg.Mode
-	if mode == "" {
-		mode = "default"
-	}
+	mode := normalizeMode(cfg.Mode)
 	engine := ""
 	if hasAPICredentials() {
 		engine = "api"
@@ -253,13 +259,14 @@ func New(cfg Config) *Model {
 }
 
 func styleInput(ta *textarea.Model) {
-	ta.Prompt = sAccent.Bold(true).Render(glyphPrompt + " ")
-	ta.FocusedStyle.CursorLine = lipgloss.NewStyle()
-	ta.FocusedStyle.Placeholder = sMeta
-	ta.FocusedStyle.Text = sContent
-	ta.FocusedStyle.Base = lipgloss.NewStyle()
-	ta.FocusedStyle.Prompt = sAccent.Bold(true)
-	ta.Cursor.Style = sAccent
+	surf := lipgloss.NewStyle().Background(cSurface)
+	ta.Prompt = glyphPrompt + " "
+	ta.FocusedStyle.CursorLine = surf
+	ta.FocusedStyle.Placeholder = sLabel.Background(cSurface)
+	ta.FocusedStyle.Text = sContent.Background(cSurface)
+	ta.FocusedStyle.Base = surf
+	ta.FocusedStyle.Prompt = sAccent.Background(cSurface).Bold(true)
+	ta.Cursor.Style = sAccent.Background(cSurface)
 }
 
 func (m *Model) Init() tea.Cmd {
@@ -1083,6 +1090,7 @@ func (m *Model) setModel(name string) {
 }
 
 func (m *Model) setMode(mode string) {
+	mode = normalizeMode(mode)
 	m.mode = mode
 	if m.client != nil {
 		m.client.SetPermissionMode(mode)
@@ -1134,7 +1142,7 @@ func (m *Model) toggleDetails() tea.Cmd {
 }
 
 func (m *Model) toggleSidebar() tea.Cmd {
-	m.settings.HideSide = !m.settings.HideSide
+	m.settings.ShowSide = !m.settings.ShowSide
 	saveSettings(m.settings)
 	m.layout()
 	for _, b := range m.blocks {
@@ -1172,7 +1180,7 @@ func (m *Model) handleEvent(ev backend.Event) {
 	case backend.Ready:
 		m.commands, m.models = e.Commands, e.Models
 		if e.PermissionMode != "" {
-			m.mode = e.PermissionMode
+			m.mode = normalizeMode(e.PermissionMode)
 		}
 		if m.noProvider != nil && len(e.Models) > 0 {
 			m.removeBlock(m.noProvider) // the hint has done its job
@@ -1200,7 +1208,7 @@ func (m *Model) handleEvent(ev backend.Event) {
 			m.refreshSkillCount(e.Cwd)
 		}
 		if e.PermissionMode != "" {
-			m.mode = e.PermissionMode
+			m.mode = normalizeMode(e.PermissionMode)
 		}
 
 	case backend.Notice:
@@ -1211,7 +1219,7 @@ func (m *Model) handleEvent(ev backend.Event) {
 
 	case backend.Status:
 		if e.PermissionMode != "" {
-			m.mode = e.PermissionMode
+			m.mode = normalizeMode(e.PermissionMode)
 		}
 		switch {
 		case e.Status == "compacting":
@@ -1477,7 +1485,7 @@ func (m *Model) handleEvent(ev backend.Event) {
 		if e.Tag == "mode" {
 			var body struct{ Mode string }
 			if json.Unmarshal(e.Body, &body) == nil && body.Mode != "" {
-				m.mode = body.Mode
+				m.mode = normalizeMode(body.Mode)
 			}
 		}
 

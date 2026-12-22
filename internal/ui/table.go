@@ -304,6 +304,7 @@ func renderBoxTableFolded(headers []string, aligns []int, rows [][]string, maxWi
 	}
 
 	vbar := sRule.Render("│")
+	headBar := sTableHeader.Render("│")
 	wrapRow := func(cells []string) ([][]string, int) {
 		wrapped := make([][]string, cols)
 		height := 1
@@ -322,7 +323,11 @@ func renderBoxTableFolded(headers []string, aligns []int, rows [][]string, maxWi
 		out := make([]string, height)
 		for lineIdx := 0; lineIdx < height; lineIdx++ {
 			var b strings.Builder
-			b.WriteString(vbar)
+			bar := vbar
+			if isHeader {
+				bar = headBar
+			}
+			b.WriteString(bar)
 			for c := 0; c < cols; c++ {
 				cellLine := ""
 				if lineIdx < len(wrapped[c]) {
@@ -352,7 +357,7 @@ func renderBoxTableFolded(headers []string, aligns []int, rows [][]string, maxWi
 					}
 					b.WriteByte(' ')
 				}
-				b.WriteString(vbar)
+				b.WriteString(bar)
 			}
 			out[lineIdx] = b.String()
 		}
@@ -405,19 +410,22 @@ func renderStackedTable(headers []string, aligns []int, rows [][]string, maxWidt
 			keyW = w
 		}
 	}
-	maxKey := max(maxWidth/3, 4)
-	if keyW > maxKey {
-		keyW = maxKey
-	}
-	valW := max(maxWidth-keyW-2, 4)
-	if maxWidth < 12 {
-		keyW = max(maxWidth/2, 2)
-		valW = max(maxWidth-keyW-1, 2)
-	}
 	sep := "  "
 	if maxWidth < 12 {
 		sep = " "
 	}
+	if maxWidth < 6 {
+		sep = ""
+	}
+	sepW := ansi.StringWidth(sep)
+	keyCap := max((maxWidth-sepW)/3, 1)
+	if maxWidth < 12 {
+		keyCap = max((maxWidth-sepW)/2, 1)
+	}
+	if keyW > keyCap {
+		keyW = keyCap
+	}
+	valW := max(maxWidth-keyW-sepW, 1)
 	ruleW := min(max(maxWidth, 6), 44)
 
 	var lines []string
@@ -505,7 +513,7 @@ func styleTableCell(s string, header, numeric bool) string {
 		if len(sub) != 2 {
 			return m
 		}
-		return sAccent.Render(sub[1])
+		return sCodeInline.Render(sub[1])
 	})
 	s = cellBoldRe.ReplaceAllStringFunc(s, func(m string) string {
 		sub := cellBoldRe.FindStringSubmatch(m)

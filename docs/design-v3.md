@@ -19,8 +19,9 @@ motion.
 **Quiet shell, clear answer.** In one glance the eye should land on the user's
 prompt and the assistant's prose. Chrome should be legible when looked for, not
 louder than the content. Keep teveus' identity — the `▚` mark, Ink & Signal
-palette, optional left rail, copy-first tables/tools — and remove the ledger
-ornament that hurts reading.
+palette, optional `ctrl+b` rail, copy-first tables/tools — and remove the
+ledger ornament that hurts reading. When in doubt, delete chrome rather than
+add it; removals are welcome and should be committed with the changes.
 
 ## What is hurting readability today
 1. **Bracket/noise fatigue.** `[S1·T01]`, `[API]`, `[AUTOPILOT]`, `[01]`,
@@ -77,9 +78,11 @@ Keep `signal` as the default but tighten the roles:
     context/usage lives in the rail/status strip only. Collapse to a single
     compact line for width < 60.
   - A single hairline rule separates header from the body.
-- **Left rail is optional and slimmer**: 26 columns, shown only at width
-  ≥ 132 (user can toggle with `ctrl+b`), no `INDEX` masthead, no `[01]`
-  prefixes. Show only the useful groups:
+- **Left rail is opt-in, slimmer and quieter**: hidden by default at every
+  width; `ctrl+b` opens a 26-column inspector (never auto-opens just because
+  the terminal is wide). While closed the header/status strip carry the
+  essentials. When open, no `INDEX` masthead, no `[01]` prefixes. Show only
+  the useful groups:
   - `Session` — mode, effort, cost, tokens/cache (full values, no clipped
     model name)
   - `Usage` — context gauge + cache hit with readable labels
@@ -129,7 +132,23 @@ Keep `signal` as the default but tighten the roles:
 - **Welcome**: compact centered boot sheet: `▚ TEVEUS`, one-line tagline,
   workspace/engine rows without bracket tags, prompt hint; no boxed dashboard.
 
-### 5. What we borrow from OpenCode (and what we don't)
+### 6. Only two modes — plan and auto
+Simplify the permission modes to exactly two user-facing choices:
+- **plan** — read-only; the agent reads, reasons and presents a plan, making no
+  edits or commands.
+- **auto** — every tool runs without asking (the former autopilot).
+- **Default: `auto`.** `shift+tab` toggles `plan` ↔ `auto` (no ask-first or
+  auto-edit stops in the cycle).
+- Remove `default` (ask first), `acceptEdits` (auto-edit), and legacy
+  `bypassPermissions` / `dontAsk` from the mode list, picker, header/rail tags,
+  help text, CLI `-mode` help and README. Normalise legacy CLI/remembered mode
+  names to `auto` so existing sessions keep starting.
+- Keep only two plain labels: `PLAN` (ice blue) and `AUTO` (copper/yellow
+  accent), no brackets. Engine permission logic keeps independent safety
+  guards: plan denies non-read-only tools; auto approves tools except deny
+  rules, hooks and credential-store prompts.
+
+### 7. What we borrow from OpenCode (and what we don't)
 - Borrow: quiet neutral chrome, one clear reading column, brighter metadata,
   content-first contrast, colour reserved for links/state/syntax, simple
   prompt with a left accent bar, fewer persistent chrome rows.
@@ -159,8 +178,10 @@ Keep `signal` as the default but tighten the roles:
 ### Phase 2 — Layout & rail
 - [ ] Single-line header with brand/path/branch/mode/model; drop
       `[S#·T##]`, `[API]`, telemetry line; responsive compact header.
-- [ ] Left rail 26 cols, visible ≥132 cols, simplified groups (no Index
-      heading, no Activity, no numbering, no clipping, higher contrast).
+- [ ] Hide the left rail by default at every width; `ctrl+b` toggles a 26-col
+      inspector; simplified groups (no Index heading, no Activity, no
+      numbering, no clipping, higher contrast). Update `hideSidebar` setting
+      semantics/tests so the default is closed.
 - [ ] Center the `≤100`-cell content column in the main pane; align composer
       and status strip to it.
 
@@ -178,6 +199,10 @@ Keep `signal` as the default but tighten the roles:
 - [ ] Status strip plain hints/separators; remove bracket tags.
 - [ ] Palette/picker/permission/welcome restyle per rules above; keyboard flow
       and safety wording unchanged.
+- [ ] Reduce permissions to `plan` + `auto` only (default `auto`); remove
+      ask-first/auto-edit mode branches from UI/CLI/docs, normalise legacy mode
+      values, and update mode picker/cycle/labels/tests. Commit the removals
+      (ledger ornament, bracket chrome, extra modes) together with v3.
 
 ### Phase 5 — Verification & docs
 - [ ] Refresh design-v3 goldens, screenshots and `docs/demo.gif`.
@@ -202,7 +227,11 @@ Keep `signal` as the default but tighten the roles:
    tool result bays and fold footers, contrast across all 8 themes, NO_COLOR,
    40–200 cols Thai/Chinese/emoji/SARA AM, clean copy selection, benchmarks
    within +15%.
-6. No engine/backend/API changes and no new settings beyond existing defaults.
+6. Only `plan` and `auto` are selectable; `auto` is the default; `shift+tab`
+   toggles between them; `-mode` help, README and picker expose no other
+   modes; legacy names normalise to `auto`.
+7. No engine/backend/API changes beyond the permission-mode simplification,
+   and no new settings beyond the existing defaults.
 
 ## Non-goals
 - No feature work, no engine changes, no new onboarding/guidance, no motion

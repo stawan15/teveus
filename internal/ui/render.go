@@ -1067,9 +1067,9 @@ func (r *renderer) rel(p string) string {
 		return p
 	}
 	if rel, err := filepath.Rel(r.cwd, p); err == nil && !strings.HasPrefix(rel, "..") {
-		return rel
+		return filepath.ToSlash(rel)
 	}
-	return p
+	return filepath.ToSlash(p)
 }
 
 func displayName(name string) string {

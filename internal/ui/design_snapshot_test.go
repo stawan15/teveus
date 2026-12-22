@@ -111,6 +111,16 @@ func designFixtures() map[string]func(r *renderer, width int) string {
 	}
 }
 
+// trimSnapshotText removes trailing padding spaces from each rendered line so
+// golden files stay clean in git and do not depend on right-padding details.
+func trimSnapshotText(s string) string {
+	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	for i := range lines {
+		lines[i] = strings.TrimRight(lines[i], " \t")
+	}
+	return strings.Join(lines, "\n")
+}
+
 // TestDesignSnapshots verifies the canonical design scenarios render within
 // width bounds and optionally writes/compares golden snapshots in testdata/.
 // Run UPDATE_SNAP=1 go test ./internal/ui -run TestDesignSnapshots to refresh.
@@ -125,7 +135,7 @@ func TestDesignSnapshots(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r := &renderer{cwd: "/tmp/proj", spin: spinFrames[0]}
 			out := build(r, 88)
-			plainOut := ansi.Strip(out)
+			plainOut := trimSnapshotText(ansi.Strip(out))
 			if strings.ContainsAny(plainOut, "ำຳ") {
 				t.Fatalf("%s leaked raw SARA AM:\n%s", name, plainOut)
 			}
@@ -150,11 +160,11 @@ func TestDesignSnapshots(t *testing.T) {
 			want, err := os.ReadFile(p)
 			if err != nil {
 				if os.IsNotExist(err) {
-					t.Skipf("no golden snapshot yet at %s (run with UPDATE_SNAP=1)", p)
+					t.Fatalf("missing golden snapshot %s (run UPDATE_SNAP=1 go test ./internal/ui -run TestDesignSnapshots)", p)
 				}
 				t.Fatal(err)
 			}
-			if strings.TrimRight(plainOut, "\n") != strings.TrimRight(string(want), "\n") {
+			if plainOut != trimSnapshotText(string(want)) {
 				t.Fatalf("snapshot mismatch for %s:\n--- got ---\n%s\n--- want ---\n%s", name, plainOut, string(want))
 			}
 		})

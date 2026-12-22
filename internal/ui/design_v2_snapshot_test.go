@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -83,7 +84,7 @@ func TestDesignV2Snapshots(t *testing.T) {
 			key := name + "_" + string(rune('0'+w/100)) + string(rune('0'+(w/10)%10)) + string(rune('0'+w%10))
 			t.Run(key, func(t *testing.T) {
 				out := render()
-				plainOut := ansi.Strip(out)
+				plainOut := trimSnapshotText(ansi.Strip(out))
 				rows := strings.Split(out, "\n")
 				if len(rows) != h {
 					t.Fatalf("%s: got %d rows, want %d", key, len(rows), h)
@@ -106,11 +107,11 @@ func TestDesignV2Snapshots(t *testing.T) {
 				want, err := os.ReadFile(p)
 				if err != nil {
 					if os.IsNotExist(err) {
-						t.Skipf("no golden snapshot at %s (run with UPDATE_SNAP=1)", p)
+						t.Fatalf("missing golden snapshot %s (run UPDATE_SNAP=1 go test ./internal/ui -run TestDesignV2Snapshots)", p)
 					}
 					t.Fatal(err)
 				}
-				if strings.TrimRight(plainOut, "\n") != strings.TrimRight(string(want), "\n") {
+				if plainOut != trimSnapshotText(string(want)) {
 					t.Fatalf("v2 snapshot mismatch for %s:\n--- got ---\n%s\n--- want ---\n%s", key, plainOut, string(want))
 				}
 			})
@@ -138,6 +139,39 @@ func TestCopyStripsSignalLedgerChrome(t *testing.T) {
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("copied ledger text missing %q:\n%s", want, got)
+		}
+	}
+}
+
+func TestCopyStripsSignalLedgerChromeAtNarrowWidth(t *testing.T) {
+	m := buildV2LedgerModel(t, 60, 40)
+	m.sel.has, m.sel.anchor, m.sel.head = true, point{0, 0}, point{len(m.lines) - 1, 200}
+	got := m.selectedText()
+	for _, chrome := range []string{"── ✓", "T01", "OP 02", "[TABLE 01]", "▌ 01 YOU", "◆ 01 AI"} {
+		if strings.Contains(got, chrome) {
+			t.Fatalf("narrow copied ledger text still contains chrome %q:\n%s", chrome, got)
+		}
+	}
+	if !strings.Contains(got, "Check latency and fix the discount bug") {
+		t.Fatalf("narrow copied ledger text missing prose:\n%s", got)
+	}
+}
+
+func TestCopyStripsSignalLedgerChromePastNinetyNineOps(t *testing.T) {
+	m := buildV2LedgerModel(t, 100, 40)
+	now := time.Now()
+	for i := 0; i < 105; i++ {
+		m.add(&block{kind: kindTool, name: "Bash", state: toolDone,
+			input: map[string]any{"command": fmt.Sprintf("echo %d", i)}, result: "ok",
+			started: now.Add(-time.Second), finished: now})
+	}
+	m.refresh()
+	m.vp.GotoTop()
+	m.sel.has, m.sel.anchor, m.sel.head = true, point{0, 0}, point{len(m.lines) - 1, 200}
+	got := m.selectedText()
+	for _, chrome := range []string{"▸ OP", "[OK]", "[ERR]", "[RUN]"} {
+		if strings.Contains(got, chrome) {
+			t.Fatalf("many-op copied ledger text still contains chrome %q", chrome)
 		}
 	}
 }

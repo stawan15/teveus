@@ -25,7 +25,7 @@ func main() {
 	modelID := flag.String("model", "", "model ID or alias (e.g. provider/model)")
 	mode := flag.String("mode", "", "permission mode: default, acceptEdits, plan, auto")
 	resume := flag.String("resume", "", "resume a session by ID")
-	themeName := flag.String("theme", "", "colour theme: teal, tokyo-night, catppuccin, gruvbox, high-contrast, light")
+	themeName := flag.String("theme", "", "colour theme: signal, minimal, teal, tokyo-night, catppuccin, gruvbox, high-contrast, light")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	prompt := flag.String("p", "", "run one prompt without the UI and print the reply (tools needing approval are denied unless -mode allows them)")
 	asJSON := flag.Bool("json", false, "with -p: print the reply, cost and token counts as JSON")

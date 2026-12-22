@@ -107,7 +107,7 @@ No starter grid, no gradient title; the wordmark and ledger rules carry identity
 ### Phase 0 — Spec & baselines
 - [x] Lock this doc as `docs/design-v2.md`; update `docs/design.md` or mark v1 as legacy reference.
 - [x] Add v2 golden fixtures at 120/88/60/40 cols: user turn + assistant markdown + tool op + datasheet + error + approval + welcome + palette.
-- [x] Add palette/contrast tests for `signal` (light + dark variants).
+- [x] Add palette/contrast tests for `signal` (with the existing `light` theme also covered).
 
 ### Phase 1 — Theme & tokens
 - [x] Add `Theme` `signal` as default first theme; map semantic tokens (content/label/meta/rule/accent/ops/datasheet/status); keep existing themes selectable.

@@ -64,6 +64,7 @@ func TestThemeTokenContrast(t *testing.T) {
 	for _, th := range themes {
 		t.Run(th.Name, func(t *testing.T) {
 			bg := themeCanvasBg(th)
+			headerBg := string(mix(lipgloss.Color(th.SurfaceHi), lipgloss.Color(th.Accent), 0.08))
 			checks := []struct {
 				name   string
 				fg, bg string
@@ -72,10 +73,10 @@ func TestThemeTokenContrast(t *testing.T) {
 				{"sContent", th.Text, bg, 7.0},
 				{"sLabel", th.Dim, bg, 4.5},
 				{"sMeta", th.Faint, bg, 3.5},
-				{"sTableHeader", th.Text, th.SurfaceHi, 7.0},
+				{"sTableHeader", th.Text, headerBg, 7.0},
 				{"sCodeBlock", th.Text, th.Surface, 7.0},
 				{"sUser", th.Text, th.Surface, 7.0},
-				{"sCodeInline", th.Accent, th.SurfaceHi, 4.0},
+				{"sCodeInline", th.Accent2, th.SurfaceHi, 4.0},
 				{"sErrorBody", th.Red, bg, 4.5},
 				{"accent", th.Accent, bg, 4.5},
 				{"accent2", th.Accent2, bg, 4.5},

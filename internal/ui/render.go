@@ -50,11 +50,11 @@ type block struct {
 	result   string
 	state    toolState
 	nested   bool
-	turn      int // 1-based ledger turn number (user, assistant, turnEnd)
-	op        int // 1-based ledger operation number (tool, shell cmdOut)
-	open      bool // expanded by clicking
-	closed    bool // collapsed by clicking when global expand is on
-	hasFold   bool // rendered output folded a long table/body and can expand
+	turn     int  // 1-based ledger turn number (user, assistant, turnEnd)
+	op       int  // 1-based ledger operation number (tool, shell cmdOut)
+	open     bool // expanded by clicking
+	closed   bool // collapsed by clicking when global expand is on
+	hasFold  bool // rendered output folded a long table/body and can expand
 	started  time.Time
 	finished time.Time
 

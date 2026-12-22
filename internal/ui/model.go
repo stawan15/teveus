@@ -97,9 +97,9 @@ type Model struct {
 	stream   *block
 	todos    map[string]any
 	tasks    []task
-	turnFrom int
+	turnFrom int // index of the first block of the running turn
 	turnSeq  int
-	opSeq    int // index of the first block of the running turn
+	opSeq    int
 
 	busy      bool
 	queue     []string // messages typed during a turn, sent one per finished turn
@@ -1036,6 +1036,20 @@ func (m *Model) resetConversation() {
 	m.turnIn, m.turnOut, m.turnCache, m.turnTools = 0, 0, 0, 0
 	m.lastTurnIn, m.lastTurnOut, m.lastTurnCache, m.lastTurnCost = 0, 0, 0, 0
 	m.subagents, m.touchedFiles = nil, nil
+}
+
+// recountLedger sets the ledger counters to the highest numbers left in the
+// transcript, so removing a turn does not leave gaps in later turn/op numbers.
+func (m *Model) recountLedger() {
+	m.turnSeq, m.opSeq = 0, 0
+	for _, b := range m.blocks {
+		if b.turn > m.turnSeq {
+			m.turnSeq = b.turn
+		}
+		if b.op > m.opSeq {
+			m.opSeq = b.op
+		}
+	}
 }
 
 func (m *Model) clearConversation() tea.Cmd {

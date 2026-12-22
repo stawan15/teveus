@@ -1,16 +1,16 @@
- ▚ TEVEUS [S1·T01]                      
+ ▚ TEVEUS [S1·T01]
 ────────────────────────────────────────
-                                        
- ▌ 01 YOU                               
- ❯ Check latency and fix the discount   
-   bug                                  
-                                        
- ▸ OP 01  Bash  go test .…  [OK] 2.1s   
- ┌────────────────────────────────────┐ 
- │ [APPROVAL] Bash · run tests        │ 
- │ ────────────────────────────────   │ 
- │ $ go test ./...                    │ 
- │                                    │ 
- │ [y] allow once   [n] deny          │ 
- └────────────────────────────────────┘ 
- [APPROVAL] waiting                     
+
+ ▌ 01 YOU
+ ❯ Check latency and fix the discount
+   bug
+
+ ▸ OP 01  Bash  go test .…  [OK] 2.1s
+ ┌────────────────────────────────────┐
+ │ [APPROVAL] Bash · run tests        │
+ │ ────────────────────────────────   │
+ │ $ go test ./...                    │
+ │                                    │
+ │ [y] allow once   [n] deny          │
+ └────────────────────────────────────┘
+ [APPROVAL] waiting

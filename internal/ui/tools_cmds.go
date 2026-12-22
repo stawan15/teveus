@@ -128,6 +128,7 @@ func (m *Model) undo() tea.Cmd {
 			break
 		}
 	}
+	m.recountLedger()
 	var names []string
 	for _, p := range restored {
 		if rel, err := filepath.Rel(m.cwd, p); err == nil && !strings.HasPrefix(rel, "..") {

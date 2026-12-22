@@ -1,34 +1,34 @@
- ▚ TEVEUS  [S1·T01]  [API]  [ASK]                                                                  effort·high  gpt-5.4 
-   /proj/teveus   ⎇ main   ctx ▰▰▰▱▱▱ 42%   ↑1.2k ↓180                                                           ? help 
+ ▚ TEVEUS  [S1·T01]  [API]  [ASK]                                                                  effort·high  gpt-5.4
+   /proj/teveus   ⎇ main   ctx ▰▰▰▱▱▱ 42%   ↑1.2k ↓180                                                           ? help
 ─────────────────────────────┬──────────────────────────────────────────────────────────────────────────────────────────
-  ▚ INDEX                    │                                                                                          
-  ─────────────────────────  │  ▌ 01 YOU                                                                                
-  [01] SESSION       s1abcd  │  ❯ Check latency and fix the discount bug                                                
-    model           gpt-5.4  │                                                                                          
-    mode              [ASK]  │  ▸ OP 01  Bash  go test ./...  [OK] 2.1s                                                 
-    effort             high  │    │ ok  pkg/a                                                                           
-    tokens       ↑1.2k ↓180  │    │ ok  pkg/b                                                                           
-    cache               63%  │  ┌────────────────────────────────────────────────────────────────────────────────────┐  
-  ─────────────────────────  │  │  ❯ type to filter…▏                                                        [18]    │  
-  [05] USAGE                 │  │ ────────────────────────────────────────────────────────────────────────────────   │  
-    ctx ▰▰▰▰▰▰▱▱▱▱▱▱▱▱  42%  │  │ SESSION                                                                            │  
-        84.0k / 200.0k       │  │ ❯ [01] New conversation           clear the transcript and start fresh    /clear   │  
-    hit ▰▰▰▰▰▰▰▰▰▱▱▱▱▱  63%  │  │   [02] Compact conversation       summarise history to free context     /compact   │  
-  ─────────────────────────  │  │   [03] Resume a conversation…     earlier sessions in this folder        /resume   │  
-  [06] ACTIVITY              │  │   [04] Undo last turn             restore files the last turn changed      /undo   │  
-    ▸ Bash go t… [ERR] 0.8s  │  │   [05] Rewind to an earlier turn  review changes, then restore           /rewind   │  
-    ▸ Bash go te… [OK] 2.1s  │  │   [06] Show changes               git status and diff stat                 /diff   │  
-                             │  │   [07] Copy last response         to the system clipboard                 ctrl+y   │  
-                             │  │                                                                                    │  
-                             │  │ MODEL                                                                              │  
-                             │  │   [08] Connect a provider…        API key or browser login                /login   │  
-                             │  │   [09] Switch model…              gpt-5.4                                 /model   │  
-                             │  │   [10] Reasoning effort           high · how hard the model thinks       /effort   │  
-                             │  │   [11] Permission mode…           ask first                            shift+tab   │  
-                             │  │ ────────────────────────────────────────────────────────────────────────────────   │  
-                             │  │ [01/18] │ [↑↓] select │ [enter] run │ [esc] close                                  │  
-                             │  └────────────────────────────────────────────────────────────────────────────────────┘  
-                             │  ┌─ [ASK] ────────────────────────────────────────────────────────────────────────────┐  
-                             │  │ ❯ type a request, @ file, / command, ! shell                                       │  
-                             │  └────────────────────────────────────────────────── [shift+tab] mode │ [enter] send ─┘  
-                             │  ❯ choose                                       [↑↓] select │ [enter] run │ [esc] close  
+  ▚ INDEX                    │
+  ─────────────────────────  │  ▌ 01 YOU
+  [01] SESSION       s1abcd  │  ❯ Check latency and fix the discount bug
+    model           gpt-5.4  │
+    mode              [ASK]  │  ▸ OP 01  Bash  go test ./...  [OK] 2.1s
+    effort             high  │    │ ok  pkg/a
+    tokens       ↑1.2k ↓180  │    │ ok  pkg/b
+    cache               63%  │  ┌────────────────────────────────────────────────────────────────────────────────────┐
+  ─────────────────────────  │  │  ❯ type to filter…▏                                                        [18]    │
+  [05] USAGE                 │  │ ────────────────────────────────────────────────────────────────────────────────   │
+    ctx ▰▰▰▰▰▰▱▱▱▱▱▱▱▱  42%  │  │ SESSION                                                                            │
+        84.0k / 200.0k       │  │ ❯ [01] New conversation           clear the transcript and start fresh    /clear   │
+    hit ▰▰▰▰▰▰▰▰▰▱▱▱▱▱  63%  │  │   [02] Compact conversation       summarise history to free context     /compact   │
+  ─────────────────────────  │  │   [03] Resume a conversation…     earlier sessions in this folder        /resume   │
+  [06] ACTIVITY              │  │   [04] Undo last turn             restore files the last turn changed      /undo   │
+    ▸ Bash go t… [ERR] 0.8s  │  │   [05] Rewind to an earlier turn  review changes, then restore           /rewind   │
+    ▸ Bash go te… [OK] 2.1s  │  │   [06] Show changes               git status and diff stat                 /diff   │
+                             │  │   [07] Copy last response         to the system clipboard                 ctrl+y   │
+                             │  │                                                                                    │
+                             │  │ MODEL                                                                              │
+                             │  │   [08] Connect a provider…        API key or browser login                /login   │
+                             │  │   [09] Switch model…              gpt-5.4                                 /model   │
+                             │  │   [10] Reasoning effort           high · how hard the model thinks       /effort   │
+                             │  │   [11] Permission mode…           ask first                            shift+tab   │
+                             │  │ ────────────────────────────────────────────────────────────────────────────────   │
+                             │  │ [01/18] │ [↑↓] select │ [enter] run │ [esc] close                                  │
+                             │  └────────────────────────────────────────────────────────────────────────────────────┘
+                             │  ┌─ [ASK] ────────────────────────────────────────────────────────────────────────────┐
+                             │  │ ❯ type a request, @ file, / command, ! shell                                       │
+                             │  └────────────────────────────────────────────────── [shift+tab] mode │ [enter] send ─┘
+                             │  ❯ choose                                       [↑↓] select │ [enter] run │ [esc] close

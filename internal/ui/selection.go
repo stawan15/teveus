@@ -273,7 +273,9 @@ func (m *Model) selectWord(p point) {
 	if p.col >= len(runes) || unicode.IsSpace(runes[p.col]) {
 		return
 	}
-	word := func(r rune) bool { return !unicode.IsSpace(r) && !strings.ContainsRune("│┃⎿❯▌◆▸◇()[]{}\"'`,;", r) }
+	word := func(r rune) bool {
+		return !unicode.IsSpace(r) && !strings.ContainsRune("│┃⎿❯▌◆▸◇()[]{}\"'`,;", r)
+	}
 	from, to := p.col, p.col
 	for from > 0 && word(runes[from-1]) {
 		from--
@@ -426,11 +428,11 @@ func (m *Model) selectedText() string {
 }
 
 var (
-	ledgerTurnHeadRe = regexp.MustCompile(`^(?:(?:▌|◆)\s+)?\d{2}\s+(?:YOU|AI)$`)
-	ledgerTableTagRe = regexp.MustCompile(`^\[TABLE\s+\d{2}\](?:\s+DATA)?$`)
-	ledgerOpHeadRe   = regexp.MustCompile(`^(?:▸|◇|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])\s+OP\s+\d{2}\s+`)
+	ledgerTurnHeadRe = regexp.MustCompile(`^(?:(?:▌|◆)\s+)?\d+\s+(?:YOU|AI)$`)
+	ledgerTableTagRe = regexp.MustCompile(`^\[TABLE\s+\d+\](?:\s+DATA)?$`)
+	ledgerOpHeadRe   = regexp.MustCompile(`^(?:▸|◇|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])\s+OP\s+\d+\s+`)
 	ledgerOpStatusRe = regexp.MustCompile(`\s+\[(?:OK|ERR|RUN)\](?:\s+\d+(?:\.\d+)?s)?(?:\s+\[\^O\])?$`)
-	ledgerReceiptRe  = regexp.MustCompile(`^──\s+✓\s+.*─{2,}$`)
+	ledgerReceiptRe  = regexp.MustCompile(`^──\s+✓\s+`)
 )
 
 // cleanCopiedLedger strips display-only Signal Ledger chrome (turn badges,

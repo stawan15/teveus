@@ -137,7 +137,7 @@ func applyTheme(t Theme) {
 	sRule = fg(cBorder)
 	sRuleStrong = fg(mix(cBorder, cText, 0.30))
 	sTableRuleStrong = fg(mix(cBorder, cAccent, 0.55))
-	tableHeadBg := mix(cSurfaceHi, cAccent, 0.14)
+	tableHeadBg := mix(cSurfaceHi, cAccent, 0.08)
 	sTableHeader = lipgloss.NewStyle().Background(tableHeadBg).Foreground(cText).Bold(true)
 	sTableCell = fg(cText)
 	sTableNum = fg(cText)

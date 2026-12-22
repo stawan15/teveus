@@ -1,16 +1,16 @@
- ▚ TEVEUS [S1·T00]                      
+ ▚ TEVEUS [S1·T00]
 ────────────────────────────────────────
-   ▚ TEVEUS                  v0.41.0    
-   ─────────────────────────────────    
-     workspace  /proj/teveus            
-     branch     ⎇ main                  
-     engine     offline   [/login]      
-     mode       [ASK]                   
-     keys       ? help  ctrl+k          
-   ─────────────────────────────────    
-     ❯ @ file · / cmd · ! shell         
+   ▚ TEVEUS                  v0.41.0
+   ─────────────────────────────────
+     workspace  /proj/teveus
+     branch     ⎇ main
+     engine     offline   [/login]
+     mode       [ASK]
+     keys       ? help  ctrl+k
+   ─────────────────────────────────
+     ❯ @ file · / cmd · ! shell
 ┌─ [ASK] ──────────────────────────────┐
 │ ❯ type a request, @ file, / command, │
 │                                      │
 └──── [shift+tab] mode │ [enter] send ─┘
- [OFFLINE] /login                       
+ [OFFLINE] /login

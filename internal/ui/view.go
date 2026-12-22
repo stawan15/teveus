@@ -374,22 +374,22 @@ func (m *Model) bottomFitted() string {
 }
 
 type headerKey struct {
-	w, h      int
-	sideW     int
-	cwd       string
-	branch    string
-	model     string
-	mode      string
-	engine    string
-	effort    string
-	theme     string
-	agents    int
-	session   int
-	turnSeq   int
-	ctx       int
-	ctxMax    int
-	tokIn     int
-	tokOut    int
+	w, h    int
+	sideW   int
+	cwd     string
+	branch  string
+	model   string
+	mode    string
+	engine  string
+	effort  string
+	theme   string
+	agents  int
+	session int
+	turnSeq int
+	ctx     int
+	ctxMax  int
+	tokIn   int
+	tokOut  int
 }
 
 func (m *Model) headerModelLabel() string {

@@ -33,7 +33,7 @@ func contrastRatio(fg, bg string) float64 {
 
 func themeCanvasBg(t Theme) string {
 	switch t.Name {
-	case "claude":
+	case "teal":
 		return "#0B0F14"
 	case "minimal":
 		return "#0E1116"

@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-22
+
 ### Fixed
 
 - Subagents now receive `AGENTS.md` project instructions and each conversation has its own read-tracking state, so a subagent's read no longer satisfies the main conversation's read-before-edit requirement.
@@ -715,6 +717,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - A three-step first-run setup.
 
 [Unreleased]: https://github.com/stawan15/teveus/compare/v0.39.6...HEAD
+[0.40.0]: https://github.com/stawan15/teveus/compare/v0.39.6...v0.40.0
 [0.39.6]: https://github.com/stawan15/teveus/compare/v0.39.5...v0.39.6
 [0.39.5]: https://github.com/stawan15/teveus/compare/v0.39.4...v0.39.5
 [0.39.4]: https://github.com/stawan15/teveus/compare/v0.39.3...v0.39.4

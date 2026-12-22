@@ -65,7 +65,7 @@ teveus aims for a restrained, high-contrast, terminal-native editorial aesthetic
 
 ## Acceptance Criteria
 
-1. All 7 themes (`claude`, `minimal`, `tokyo-night`, `catppuccin`, `gruvbox`, `high-contrast`, `light`) pass automated WCAG contrast tests for semantic tokens.
+1. All 7 themes (`teal`, `minimal`, `tokyo-night`, `catppuccin`, `gruvbox`, `high-contrast`, `light`) pass automated WCAG contrast tests for semantic tokens.
 2. `NO_COLOR` / 16-colour rendering preserves hierarchy through glyphs, weight, rules, and alignment.
 3. Every frame across 40–200 columns with Thai, Chinese, emoji, and SARA AM matches exact window height and width with no raw SARA AM reaching the screen.
 4. Tables fold past 12 rows, fall back to stacked key-value rows when narrow or >5 columns, and copy cleanly without box-drawing borders.

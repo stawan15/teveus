@@ -1,0 +1,16 @@
+ ▚ TEVEUS [S1·T01]
+────────────────────────────────────────
+
+ ▌ 01 YOU
+ ❯ Check latency and fix the discount
+   bug
+
+ ▸ OP 01  Bash  go test .…  [OK] 2.1s
+   │ ok  pkg/a
+   │ ok  pkg/b
+ ▸ OP 02  Bash  go test …  [ERR] 0.8s
+┌─ [ASK] ──────────────────────────────┐
+│ ❯ type a request, @ file, / command, │
+│                                      │
+└──── [shift+tab] mode │ [enter] send ─┘
+ ▚ ready │ 1.2k in · 180 out

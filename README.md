@@ -62,7 +62,7 @@ teveus shows every file edit and command **before** it runs. Press **y** to allo
 - **Web, MCP, and sub-agents:** Fetch web pages, search the web (Brave or Tavily key), connect `.mcp.json` servers, and run parallel research sub-agents.
 - **Commands, skills, and hooks:** Load custom slash commands and [Agent Skills](https://agentskills.io) from `.teveus/commands` and `.teveus/skills` (`.agent` and `.agents` directories are also supported). Use `/hooks` to run shell commands before or after tool calls.
 - **Search and resume:** `/resume` reopens past sessions; `/search text` searches across your current and previous conversations.
-- **Themes and layout:** 7 themes (`minimal`, `teal`, `tokyo-night`, `catppuccin`, `gruvbox`, `high-contrast`, `light`).
+- **Themes and layout:** 8 themes (`signal` default, `minimal`, `teal`, `tokyo-night`, `catppuccin`, `gruvbox`, `high-contrast`, `light`).
 
 ## Keys to know
 

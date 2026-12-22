@@ -157,7 +157,7 @@ func TestCaptureDemo(t *testing.T) {
 	m.add(&block{kind: kindTurnEnd, text: "Worked for 4.2s · $0.015"})
 	m.refresh()
 	m.vp.GotoBottom()
-	record(m, "done")
+	record(m, "")
 	wait(1800)
 
 	m.openPalette()

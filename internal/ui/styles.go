@@ -8,7 +8,7 @@ import (
 )
 
 // Theme is a complete palette. Backgrounds are left to the terminal except
-// for diff lines, pills, user turns and the selected row so frames stay tiny.
+// for diff lines, surface bands, deck highlights and active tags so frames stay tiny.
 type Theme struct {
 	Name      string
 	Dark      bool
@@ -18,8 +18,8 @@ type Theme struct {
 	Dim       string
 	Faint     string
 	Border    string // quiet hairlines for dividers and resting frames
-	Surface   string // user prompt cards, soft containers
-	SurfaceHi string // elevated badges, inline code chips, keycaps, search bar
+	Surface   string // user prompt strips, code blocks, soft containers
+	SurfaceHi string // elevated tags, inline code chips, search bar, table header tint
 	Green     string
 	Red       string
 	Yellow    string
@@ -28,10 +28,16 @@ type Theme struct {
 	DiffAddHi string // intra-line added token emphasis
 	DiffDel   string
 	DiffDelHi string // intra-line removed token emphasis
-	OnAccent  string // text drawn on top of accent-coloured pills
+	OnAccent  string // dark/light ink drawn on top of accent bands
 }
 
 var themes = []Theme{
+	// Signal Ledger (v2 default): Ink & Signal — ink canvas, warm paper text,
+	// copper primary signal, ice secondary signal.
+	{Name: "signal", Dark: true, Accent: "#FF9A52", Accent2: "#8BD3FF", Text: "#F0EBE1", Dim: "#B6AFA3", Faint: "#858078",
+		Border: "#3B404A", Surface: "#15171B", SurfaceHi: "#23262D",
+		Green: "#7ED9A0", Red: "#FF6B6B", Yellow: "#F4C56A", Blue: "#7FB8FF",
+		DiffAdd: "#241B12", DiffAddHi: "#422E19", DiffDel: "#2B1517", DiffDelHi: "#4D2024", OnAccent: "#0B0C0E"},
 	{Name: "teal", Dark: true, Accent: "#4FE3C1", Accent2: "#A594FF", Text: "#ECEFF4", Dim: "#A3B0C2", Faint: "#748296",
 		Border: "#3A485C", Surface: "#121821", SurfaceHi: "#1B2432",
 		Green: "#6EE7B7", Red: "#FB7185", Yellow: "#F5C451", Blue: "#7CC7FF",
@@ -58,7 +64,7 @@ var themes = []Theme{
 		Border: "#525252", Surface: "#1E1E1E", SurfaceHi: "#303030",
 		Green: "#5CFF8A", Red: "#FF6B6B", Yellow: "#FFE45C", Blue: "#6BB8FF",
 		DiffAdd: "#0F3D1E", DiffAddHi: "#1B6B34", DiffDel: "#471010", DiffDelHi: "#7A1B1B", OnAccent: "#000000"},
-	{Name: "light", Dark: false, Accent: "#A34728", Accent2: "#6D4AFF", Text: "#1F1C19", Dim: "#5B534B", Faint: "#766D64",
+	{Name: "light", Dark: false, Accent: "#A34728", Accent2: "#2B658E", Text: "#1F1C19", Dim: "#5B534B", Faint: "#766D64",
 		Border: "#CFC6BA", Surface: "#F3EEE7", SurfaceHi: "#E6DFD6",
 		Green: "#1D6E42", Red: "#A92F22", Yellow: "#8F5900", Blue: "#1E5494",
 		DiffAdd: "#DFF3E5", DiffAddHi: "#B5E4C5", DiffDel: "#FBE2DE", DiffDelHi: "#F2B8B0", OnAccent: "#FFFFFF"},
@@ -72,6 +78,19 @@ func themeByName(name string) (Theme, bool) {
 	}
 	return themes[0], false
 }
+
+// Ledger glyphs used across the masthead, rail, transcript, and command deck.
+const (
+	glyphMark    = "▚"
+	glyphPrompt  = "❯"
+	glyphTurnUsr = "▌"
+	glyphTurnAI  = "◆"
+	glyphOp      = "▸"
+	glyphSub     = "◇"
+	glyphQueue   = "↳"
+	glyphSegOn   = "▰"
+	glyphSegOff  = "▱"
+)
 
 var (
 	theme Theme
@@ -89,7 +108,9 @@ var (
 	// tokens are reserved strictly for labels and metadata.
 	sContent, sLabel, sMeta, sRule, sRuleStrong      lipgloss.Style
 	sTableHeader, sTableCell, sTableNum              lipgloss.Style
+	sTableRuleStrong                                 lipgloss.Style
 	sResultBody, sErrorBody, sCodeBlock, sCodeInline lipgloss.Style
+	sSelRow, sOpOK, sOpErr, sOpRun, sTurnUsrBar      lipgloss.Style
 )
 
 func applyTheme(t Theme) {
@@ -101,52 +122,58 @@ func applyTheme(t Theme) {
 	cGreen, cRed, cYellow, cBlue, cOnAccent = c(t.Green), c(t.Red), c(t.Yellow), c(t.Blue), c(t.OnAccent)
 	cDiffAdd, cDiffAddHi = c(t.DiffAdd), c(t.DiffAddHi)
 	cDiffDel, cDiffDelHi = c(t.DiffDel), c(t.DiffDelHi)
-	cSel = mix(cSurfaceHi, cAccent, 0.16)
+	cSel = cAccent // command-deck selected row uses inverse accent band with dark ink
 
 	fg := func(col lipgloss.Color) lipgloss.Style { return lipgloss.NewStyle().Foreground(col) }
 	sText, sDim, sFaint, sBorder = fg(cText), fg(cDim), fg(cFaint), fg(cBorder)
 	sAccent, sAccent2 = fg(cAccent), fg(cAccent2)
 	sBold = fg(cText).Bold(true)
 	sGreen, sRed, sYellow = fg(cGreen), fg(cRed), fg(cYellow)
-	sTool = fg(cBlue).Bold(true)
+	sTool = fg(cText).Bold(true)
 
 	sContent = fg(cText)
 	sLabel = fg(cDim)
 	sMeta = fg(cFaint)
 	sRule = fg(cBorder)
 	sRuleStrong = fg(mix(cBorder, cText, 0.30))
-	sTableHeader = lipgloss.NewStyle().Background(cSurfaceHi).Foreground(cText).Bold(true)
+	sTableRuleStrong = fg(mix(cBorder, cAccent, 0.55))
+	tableHeadBg := mix(cSurfaceHi, cAccent, 0.08)
+	sTableHeader = lipgloss.NewStyle().Background(tableHeadBg).Foreground(cText).Bold(true)
 	sTableCell = fg(cText)
 	sTableNum = fg(cText)
 	sResultBody = fg(cText)
 	sErrorBody = fg(cRed)
 	sCodeBlock = lipgloss.NewStyle().Background(cSurface).Foreground(cText)
-	sCodeInline = lipgloss.NewStyle().Background(cSurfaceHi).Foreground(cAccent)
+	sCodeInline = lipgloss.NewStyle().Background(cSurfaceHi).Foreground(cAccent2)
+
+	sSelRow = lipgloss.NewStyle().Background(cAccent).Foreground(cOnAccent)
+	sOpOK = fg(cGreen).Bold(true)
+	sOpErr = fg(cRed).Bold(true)
+	sOpRun = fg(cAccent).Bold(true)
+	sTurnUsrBar = lipgloss.NewStyle().Background(cSurface).Foreground(cAccent).Bold(true)
 
 	sUser = lipgloss.NewStyle().
 		Background(cSurface).
-		Padding(0, 1).
 		Foreground(cText)
 	sDiffAdd = lipgloss.NewStyle().Background(cDiffAdd).Foreground(cGreen)
 	sDiffAddHi = lipgloss.NewStyle().Background(cDiffAddHi).Foreground(cText).Bold(true)
 	sDiffDel = lipgloss.NewStyle().Background(cDiffDel).Foreground(cRed)
 	sDiffDelHi = lipgloss.NewStyle().Background(cDiffDelHi).Foreground(cText).Bold(true)
 	sKey = lipgloss.NewStyle().Background(cSurfaceHi).Foreground(cText).Bold(true).Padding(0, 1)
-
 }
 
 func init() { applyTheme(themes[0]) }
 
 // modeColor gives each permission mode a distinct identity, used for the
-// input border and the mode pill so the current mode is always visible.
+// composer frame and the [MODE] tag so the current mode is always visible.
 func modeColor(mode string) lipgloss.Color {
 	switch mode {
 	case "acceptEdits":
 		return cGreen
 	case "plan":
-		return cBlue
-	case "auto":
 		return cAccent2
+	case "auto":
+		return cYellow
 	case "bypassPermissions", "dontAsk":
 		return cRed
 	}
@@ -170,6 +197,23 @@ func modeLabel(mode string) string {
 	return "ask first"
 }
 
+// modeTag returns the bracketed uppercase ledger tag for a permission mode.
+func modeTag(mode string) string {
+	switch mode {
+	case "acceptEdits":
+		return "[AUTO-EDIT]"
+	case "plan":
+		return "[PLAN]"
+	case "auto":
+		return "[AUTOPILOT]"
+	case "bypassPermissions":
+		return "[NO-LIMITS]"
+	case "dontAsk":
+		return "[DONT-ASK]"
+	}
+	return "[ASK]"
+}
+
 func modeHelp(mode string) string {
 	switch mode {
 	case "acceptEdits":
@@ -184,52 +228,38 @@ func modeHelp(mode string) string {
 	return "asks before edits and commands"
 }
 
+// bracketTag renders a bracketed status/label token that stays legible with
+// NO_COLOR because the brackets carry structure without relying on background fills.
+func bracketTag(text string, fg lipgloss.Color) string {
+	return lipgloss.NewStyle().Foreground(fg).Bold(true).Render("[" + text + "]")
+}
+
+// pill renders a solid inverse signal tag (used for key emphasis on command decks).
 func pill(text string, bg lipgloss.Color) string {
-	return lipgloss.NewStyle().Background(bg).Foreground(cOnAccent).Bold(true).Padding(0, 1).Render(text)
+	return lipgloss.NewStyle().Background(bg).Foreground(cOnAccent).Bold(true).Render("[" + strings.TrimSpace(text) + "]")
 }
 
-// chip renders a quiet elevated badge (engine pill, stack tag).
+// chip renders a quiet bracketed badge (engine, subagent count, compact key).
 func chip(text string, fg lipgloss.Color) string {
-	return lipgloss.NewStyle().Background(cSurfaceHi).Foreground(fg).Padding(0, 1).Render(text)
+	return lipgloss.NewStyle().Foreground(fg).Bold(true).Render("[" + text + "]")
 }
 
-// softPill renders a low-glare tinted status pill (e.g. exit code).
+// softPill renders a low-glare bracketed status tag (e.g. [ERR]).
 func softPill(text string, bg, fg lipgloss.Color) string {
-	return lipgloss.NewStyle().Background(bg).Foreground(fg).Padding(0, 1).Render(text)
+	return lipgloss.NewStyle().Background(bg).Foreground(fg).Bold(true).Render("[" + strings.ToUpper(text) + "]")
 }
 
-// key renders a keycap such as "ctrl+k".
-func keycap(k string) string { return sKey.Render(k) }
+// keycap renders a bracketed key token such as "[ctrl+k]".
+func keycap(k string) string { return sKey.Render("[" + k + "]") }
 
-// hints renders "key label" pairs for the status bar, kept quiet so the
-// conversation stays the visual focus.
+// hints renders "[key] label" pairs separated by " │ " for the command-deck
+// status strip so shortcuts stay crisp and NO_COLOR-legible.
 func hints(pairs ...string) string {
 	var parts []string
 	for i := 0; i+1 < len(pairs); i += 2 {
-		parts = append(parts, sDim.Render(pairs[i])+" "+sFaint.Render(pairs[i+1]))
+		parts = append(parts, sLabel.Render("["+pairs[i]+"]")+" "+sMeta.Render(pairs[i+1]))
 	}
-	return strings.Join(parts, sFaint.Render("  ·  "))
-}
-
-// gradient colours each rune of s along a line from one hex colour to another.
-func gradient(s string, from, to lipgloss.Color, bold bool) string {
-	runes := []rune(s)
-	r1, g1, b1 := hexRGB(string(from))
-	r2, g2, b2 := hexRGB(string(to))
-	var sb strings.Builder
-	for i, r := range runes {
-		t := 0.0
-		if len(runes) > 1 {
-			t = float64(i) / float64(len(runes)-1)
-		}
-		st := lipgloss.NewStyle().Foreground(lipgloss.Color(fmt.Sprintf("#%02X%02X%02X",
-			lerp(r1, r2, t), lerp(g1, g2, t), lerp(b1, b2, t))))
-		if bold {
-			st = st.Bold(true)
-		}
-		sb.WriteString(st.Render(string(r)))
-	}
-	return sb.String()
+	return strings.Join(parts, sRule.Render(" │ "))
 }
 
 func hexRGB(h string) (int, int, int) {
@@ -247,15 +277,19 @@ func mix(a, b lipgloss.Color, t float64) lipgloss.Color {
 	return lipgloss.Color(fmt.Sprintf("#%02X%02X%02X", lerp(r1, r2, t), lerp(g1, g2, t), lerp(b1, b2, t)))
 }
 
-// bar draws a gradient meter of the given width for a 0..1 fraction.
+// bar draws a segmented instrument gauge (▰▰▱▱) for a 0..1 fraction with no gradients.
 func bar(frac float64, width int) string {
+	return segGauge(frac, width)
+}
+
+func segGauge(frac float64, width int) string {
 	frac = max(0, min(frac, 1))
 	width = max(width, 1)
 	filled := int(frac*float64(width) + 0.5)
-	to := cAccent2
+	onStyle := sAccent
 	if frac > 0.8 {
-		to = cRed
+		onStyle = sRed
 	}
-	return gradient(strings.Repeat("━", filled), cAccent, to, false) +
-		sFaint.Render(strings.Repeat("━", width-filled))
+	return onStyle.Render(strings.Repeat(glyphSegOn, filled)) +
+		sMeta.Render(strings.Repeat(glyphSegOff, width-filled))
 }

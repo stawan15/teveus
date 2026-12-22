@@ -1,0 +1,30 @@
+ ▚ TEVEUS  [S1·T01]  [API]  [ASK]                                  effort·high  gpt-5.4
+   /proj/teveus   ⎇ main   ctx ▰▰▰▱▱▱ 42%   ↑1.2k ↓180                           ? help
+────────────────────────────────────────────────────────────────────────────────────────
+
+ ▌ 01 YOU
+ ❯ Check latency and fix the discount bug
+
+ ▸ OP 01  Bash  go test ./...  [OK] 2.1s
+ ┌────────────────────────────────────────────────────────────────────────────────────┐
+ │  ❯ type to filter…▏                                                        [18]    │
+ │ ────────────────────────────────────────────────────────────────────────────────   │
+ │ SESSION                                                                            │
+ │ ❯ [01] New conversation           clear the transcript and start fresh    /clear   │
+ │   [02] Compact conversation       summarise history to free context     /compact   │
+ │   [03] Resume a conversation…     earlier sessions in this folder        /resume   │
+ │   [04] Undo last turn             restore files the last turn changed      /undo   │
+ │   [05] Rewind to an earlier turn  review changes, then restore           /rewind   │
+ │   [06] Show changes               git status and diff stat                 /diff   │
+ │   [07] Copy last response         to the system clipboard                 ctrl+y   │
+ │                                                                                    │
+ │ MODEL                                                                              │
+ │   [08] Connect a provider…        API key or browser login                /login   │
+ │   [09] Switch model…              gpt-5.4                                 /model   │
+ │ ────────────────────────────────────────────────────────────────────────────────   │
+ │ [01/18] │ [↑↓] select │ [enter] run │ [esc] close                                  │
+ └────────────────────────────────────────────────────────────────────────────────────┘
+┌─ [ASK] ──────────────────────────────────────────────────────────────────────────────┐
+│ ❯ type a request, @ file, / command, ! shell                                         │
+└──────────────────────────────────────────────────── [shift+tab] mode │ [enter] send ─┘
+ ❯ choose                                       [↑↓] select │ [enter] run │ [esc] close

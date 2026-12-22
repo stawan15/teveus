@@ -33,6 +33,8 @@ func contrastRatio(fg, bg string) float64 {
 
 func themeCanvasBg(t Theme) string {
 	switch t.Name {
+	case "signal":
+		return "#0B0C0E"
 	case "teal":
 		return "#0B0F14"
 	case "minimal":
@@ -56,12 +58,13 @@ func themeCanvasBg(t Theme) string {
 }
 
 func TestThemeTokenContrast(t *testing.T) {
-	if len(themes) != 7 {
-		t.Fatalf("expected 7 themes, got %d", len(themes))
+	if len(themes) != 8 {
+		t.Fatalf("expected 8 themes, got %d", len(themes))
 	}
 	for _, th := range themes {
 		t.Run(th.Name, func(t *testing.T) {
 			bg := themeCanvasBg(th)
+			headerBg := string(mix(lipgloss.Color(th.SurfaceHi), lipgloss.Color(th.Accent), 0.08))
 			checks := []struct {
 				name   string
 				fg, bg string
@@ -70,10 +73,10 @@ func TestThemeTokenContrast(t *testing.T) {
 				{"sContent", th.Text, bg, 7.0},
 				{"sLabel", th.Dim, bg, 4.5},
 				{"sMeta", th.Faint, bg, 3.5},
-				{"sTableHeader", th.Text, th.SurfaceHi, 7.0},
+				{"sTableHeader", th.Text, headerBg, 7.0},
 				{"sCodeBlock", th.Text, th.Surface, 7.0},
 				{"sUser", th.Text, th.Surface, 7.0},
-				{"sCodeInline", th.Accent, th.SurfaceHi, 4.0},
+				{"sCodeInline", th.Accent2, th.SurfaceHi, 4.0},
 				{"sErrorBody", th.Red, bg, 4.5},
 				{"accent", th.Accent, bg, 4.5},
 				{"accent2", th.Accent2, bg, 4.5},
@@ -124,11 +127,11 @@ func TestNoColorGlyphFallback(t *testing.T) {
 			t.Errorf("ANSI color sequence leaked in Ascii/NO_COLOR profile: %q", s)
 		}
 	}
-	if !strings.Contains(okTool, "●") || !strings.Contains(okTool, "✓") || !strings.Contains(okTool, "│") {
-		t.Errorf("ok tool missing glyph/rule fallback:\n%s", okTool)
+	if !strings.Contains(okTool, glyphOp) || !strings.Contains(okTool, "[OK]") || !strings.Contains(okTool, "│") {
+		t.Errorf("ok tool missing glyph/tag/rule fallback:\n%s", okTool)
 	}
-	if !strings.Contains(errTool, "✗") || !strings.Contains(errTool, "failed") || !strings.Contains(errTool, "│") {
-		t.Errorf("error tool missing glyph/rule fallback:\n%s", errTool)
+	if !strings.Contains(errTool, glyphOp) || !strings.Contains(errTool, "[ERR]") || !strings.Contains(errTool, "│") {
+		t.Errorf("error tool missing glyph/tag/rule fallback:\n%s", errTool)
 	}
 	if !strings.Contains(receipt, "──") || !strings.Contains(receipt, "✓") {
 		t.Errorf("receipt missing rule/glyph fallback:\n%s", receipt)

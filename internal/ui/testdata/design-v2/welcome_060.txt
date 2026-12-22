@@ -1,0 +1,22 @@
+ ▚ TEVEUS  [S1·T00]  [ASK]
+   /proj/teveus                                      ? help
+────────────────────────────────────────────────────────────
+
+
+
+   ▚ TEVEUS  /  terminal coding instrument       v0.41.0
+   ─────────────────────────────────────────────────────
+     workspace  /proj/teveus
+     branch     ⎇ main
+     engine     API · not connected   [/login]
+     mode       [ASK]
+     keys       ? help  ctrl+k palette
+   ─────────────────────────────────────────────────────
+     ❯ type a request, @ file, / command, ! shell
+
+
+
+┌─ [ASK] ──────────────────────────────────────────────────┐
+│ ❯ type a request, @ file, /                              │
+└──────────────────────── [shift+tab] mode │ [enter] send ─┘
+ [OFFLINE] /login       [/login] connect │ [ctrl+k] palette

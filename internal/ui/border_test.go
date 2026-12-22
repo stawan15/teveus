@@ -8,9 +8,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// With the Right Architectural Rail, joinSides pads/truncates every left row
-// to exact m.chatW so Thai SARA AM, emoji and failed-tool badges on the left
-// never shift or tear the │ border on column m.chatW.
+// With the Left Index Rail, joinSideLines pads/truncates every rail row to
+// exact m.sideW so Thai SARA AM, emoji and failed-tool tags in the ledger
+// never shift or tear the │ border on column m.sideW-1.
 func TestBorderStaysOnItsColumn(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	m := New(Config{Dark: true})
@@ -20,12 +20,14 @@ func TestBorderStaysOnItsColumn(t *testing.T) {
 	m.add(&block{kind: kindTool, name: "Bash", input: map[string]any{"command": "ls bin 2>/dev/null | head; find /opt/homebrew/bin /usr/local/bin ~/.local/bin -maxdepth 1 -name tool"}, result: "exit code 1", state: toolFailed})
 	m.refresh()
 	lines := strings.Split(m.View(), "\n")
-	for i := 0; i < len(lines); i++ {
+	ruleRow := m.mastheadHeight() - 1
+	col := m.sideW - 1
+	for i := ruleRow; i < len(lines); i++ {
 		want := "│"
-		if i == 1 {
-			want = "┼"
+		if i == ruleRow {
+			want = "┬"
 		}
-		if got := ansi.Strip(ansi.Cut(lines[i], m.chatW, m.chatW+1)); got != want {
+		if got := ansi.Strip(ansi.Cut(lines[i], col, col+1)); got != want {
 			t.Errorf("row %d: rail divider is %q, want %q", i, got, want)
 		}
 	}

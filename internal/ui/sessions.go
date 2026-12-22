@@ -90,6 +90,7 @@ func (m *Model) resumeSession(s savedSession) tea.Cmd {
 }
 
 func (m *Model) replayAPI(history []agent.Message) {
+	m.turnSeq, m.opSeq = 0, 0
 	for _, msg := range history {
 		switch msg.Role {
 		case "user":

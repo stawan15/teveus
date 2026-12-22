@@ -98,6 +98,8 @@ type Model struct {
 	todos    map[string]any
 	tasks    []task
 	turnFrom int // index of the first block of the running turn
+	turnSeq  int
+	opSeq    int
 
 	busy      bool
 	queue     []string // messages typed during a turn, sent one per finished turn
@@ -190,7 +192,7 @@ type repaintMsg struct{}
 func New(cfg Config) *Model {
 	tightenConfig()
 	ta := textarea.New()
-	ta.Placeholder = "Ask anything, @ files, / commands, ! shell…"
+	ta.Placeholder = "type a request, @ file, / command, ! shell"
 	ta.ShowLineNumbers = false
 	ta.Prompt = ""
 	ta.CharLimit = 0
@@ -251,10 +253,12 @@ func New(cfg Config) *Model {
 }
 
 func styleInput(ta *textarea.Model) {
+	ta.Prompt = sAccent.Bold(true).Render(glyphPrompt + " ")
 	ta.FocusedStyle.CursorLine = lipgloss.NewStyle()
-	ta.FocusedStyle.Placeholder = sFaint
-	ta.FocusedStyle.Text = sText
+	ta.FocusedStyle.Placeholder = sMeta
+	ta.FocusedStyle.Text = sContent
 	ta.FocusedStyle.Base = lipgloss.NewStyle()
+	ta.FocusedStyle.Prompt = sAccent.Bold(true)
 	ta.Cursor.Style = sAccent
 }
 
@@ -1026,11 +1030,26 @@ func (m *Model) quit() tea.Cmd {
 func (m *Model) resetConversation() {
 	m.blocks, m.tools, m.stream, m.todos, m.tasks, m.queue = nil, map[string]*block{}, nil, nil, nil, nil
 	m.busy, m.perms, m.sessionID, m.phase, m.turnFrom = false, nil, "", "", 0
+	m.turnSeq, m.opSeq = 0, 0
 	m.cost, m.prevCost, m.context, m.contextMax, m.planTier = 0, 0, 0, 0, ""
 	m.tokIn, m.tokOut, m.tokCache, m.promptedModel, m.noProvider = 0, 0, 0, false, nil
 	m.turnIn, m.turnOut, m.turnCache, m.turnTools = 0, 0, 0, 0
 	m.lastTurnIn, m.lastTurnOut, m.lastTurnCache, m.lastTurnCost = 0, 0, 0, 0
 	m.subagents, m.touchedFiles = nil, nil
+}
+
+// recountLedger sets the ledger counters to the highest numbers left in the
+// transcript, so removing a turn does not leave gaps in later turn/op numbers.
+func (m *Model) recountLedger() {
+	m.turnSeq, m.opSeq = 0, 0
+	for _, b := range m.blocks {
+		if b.turn > m.turnSeq {
+			m.turnSeq = b.turn
+		}
+		if b.op > m.opSeq {
+			m.opSeq = b.op
+		}
+	}
 }
 
 func (m *Model) clearConversation() tea.Cmd {
@@ -1426,8 +1445,8 @@ func (m *Model) handleEvent(ev backend.Event) {
 		deltaCost := max(e.CostUSD-m.prevCost, 0)
 		m.lastTurnIn, m.lastTurnOut, m.lastTurnCache, m.lastTurnCost = in, out, cacheRead, deltaCost
 
-		// Clear per-turn receipt: duration, tools, token usage, cache hit %, cost.
-		parts := []string{"Worked for " + fmtDur(time.Duration(e.DurationMS)*time.Millisecond)}
+		// Clear ledger receipt: duration, tools, token usage, cache hit %, cost.
+		parts := []string{fmtDur(time.Duration(e.DurationMS) * time.Millisecond)}
 		if m.turnTools > 0 {
 			parts = append(parts, plural(m.turnTools, "%d tool"))
 		}
@@ -1615,6 +1634,34 @@ func (m *Model) removeBlock(target *block) {
 }
 
 func (m *Model) add(b *block) {
+	switch b.kind {
+	case kindUser:
+		if b.turn == 0 {
+			m.turnSeq++
+			b.turn = m.turnSeq
+		}
+	case kindAssistant:
+		if b.turn == 0 && m.turnSeq > 0 {
+			b.turn = m.turnSeq
+		}
+	case kindTurnEnd:
+		if b.turn == 0 && m.turnSeq > 0 {
+			b.turn = m.turnSeq
+		}
+		if b.op == 0 && m.opSeq > 0 {
+			b.op = m.opSeq
+		}
+	case kindTool:
+		if b.op == 0 {
+			m.opSeq++
+			b.op = m.opSeq
+		}
+	case kindCmdOut:
+		if b.name != "" && b.op == 0 {
+			m.opSeq++
+			b.op = m.opSeq
+		}
+	}
 	b.dirty = true
 	m.blocks = append(m.blocks, b)
 }

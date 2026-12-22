@@ -50,6 +50,8 @@ type block struct {
 	result   string
 	state    toolState
 	nested   bool
+	turn     int  // 1-based ledger turn number (user, assistant, turnEnd)
+	op       int  // 1-based ledger operation number (tool, shell cmdOut)
 	open     bool // expanded by clicking
 	closed   bool // collapsed by clicking when global expand is on
 	hasFold  bool // rendered output folded a long table/body and can expand
@@ -399,15 +401,68 @@ func markdownStyle(inCmdOut bool) glamansi.StyleConfig {
 
 func boolPtr(b bool) *bool { return &b }
 
-func renderUserCard(text string, width int) string {
-	bar := sAccent.Background(cSurface).Render("┃")
-	bodyW := max(width-1, 1)
-	rendered := sUser.Width(bodyW).Render(termSafe(text))
-	lines := strings.Split(rendered, "\n")
-	for i, l := range lines {
-		lines[i] = bar + l
+func renderUserCard(text string, turn, width int) string {
+	var out []string
+	if turn > 0 {
+		bar := sTurnUsrBar.Render(glyphTurnUsr)
+		lbl := sAccent.Background(cSurface).Bold(true).Render(fmt.Sprintf(" %02d YOU", turn))
+		pad := max(width-1-ansi.StringWidth(lbl), 0)
+		out = append(out, bar+lbl+sUser.Render(strings.Repeat(" ", pad)))
 	}
-	return strings.Join(lines, "\n")
+	promptLead := sAccent.Background(cSurface).Bold(true).Render(glyphPrompt + " ")
+	contLead := sUser.Render("  ")
+	bodyW := max(width-2, 1)
+	rendered := sUser.Width(bodyW).Render(termSafe(text))
+	for i, l := range strings.Split(rendered, "\n") {
+		if i == 0 {
+			out = append(out, promptLead+l)
+		} else {
+			out = append(out, contLead+l)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+func renderAssistantHeader(turn int) string {
+	if turn <= 0 {
+		return ""
+	}
+	return sAccent2.Bold(true).Render(glyphTurnAI) + " " + sBold.Render(fmt.Sprintf("%02d AI", turn))
+}
+
+// addTurnSpine binds assistant prose lines under the "◆ NN AI" ledger header
+// with a quiet "│ " spine while keeping datasheets and code blocks flush so
+// they never acquire double vertical bars.
+func addTurnSpine(rendered string, turn int) string {
+	head := renderAssistantHeader(turn)
+	if head == "" {
+		return rendered
+	}
+	spine := sRule.Render("│ ")
+	lines := strings.Split(rendered, "\n")
+	out := make([]string, 0, len(lines)+1)
+	out = append(out, head)
+	for _, l := range lines {
+		plain := strings.TrimSpace(ansi.Strip(l))
+		if ledgerTableTagRe.MatchString(plain) {
+			out = append(out, l)
+			continue
+		}
+		if _, ok := isBoxTableBorder(plain); ok {
+			out = append(out, l)
+			continue
+		}
+		if _, ok := splitBoxTableRow(plain); ok {
+			out = append(out, l)
+			continue
+		}
+		if strings.HasPrefix(plain, "▎") || strings.HasPrefix(plain, "… +") {
+			out = append(out, l)
+			continue
+		}
+		out = append(out, spine+l)
+	}
+	return strings.Join(out, "\n")
 }
 
 func (r *renderer) render(b *block, width int) string {
@@ -417,14 +472,25 @@ func (r *renderer) render(b *block, width int) string {
 	var out string
 	switch b.kind {
 	case kindUser:
-		out = renderUserCard(b.text, width)
+		out = renderUserCard(b.text, b.turn, width)
 	case kindAssistant:
 		if b.streaming {
 			// Raw text while streaming; markdown once the block is complete.
-			out = r.streamingText(b, width) + sAccent.Render(" ▍")
+			stream := r.streamingText(b, width) + sAccent.Render(" ▍")
+			if h := renderAssistantHeader(b.turn); h != "" {
+				out = h + "\n" + stream
+			} else {
+				out = stream
+			}
 		} else {
 			expand := (r.expand && !b.closed) || b.open
-			out, b.hasFold = r.markdownBlock(termSafe(b.text), width, expand, false)
+			mdW := width
+			if b.turn > 0 {
+				mdW = max(width-2, 4)
+			}
+			mdOut, folded := r.markdownBlock(termSafe(b.text), mdW, expand, false)
+			b.hasFold = folded
+			out = addTurnSpine(mdOut, b.turn)
 		}
 	case kindTool:
 		out = r.tool(b, width)
@@ -433,7 +499,7 @@ func (r *renderer) render(b *block, width int) string {
 	case kindError:
 		out = sErrorBody.Width(width).Render("✗ " + termSafe(b.text))
 	case kindTurnEnd:
-		out = renderTurnReceipt(termSafe(b.text), width)
+		out = renderTurnReceiptBlock(b, width)
 	case kindCmdOut:
 		// Shell commands (!command) share the exact same header + │ slab +
 		// folding as Bash tool calls so all command output reads uniformly.
@@ -567,12 +633,12 @@ func (r *renderer) tool(b *block, width int) string {
 		}
 	case toolDone:
 		if isSub {
-			icon = sAccent2.Render("◇")
+			icon = sAccent2.Render(glyphSub)
 		} else {
-			icon = sGreen.Render("●")
+			icon = sGreen.Render(glyphOp)
 		}
 	case toolFailed:
-		icon = sRed.Render("✗")
+		icon = sRed.Render(glyphOp)
 	}
 
 	var tail string
@@ -586,10 +652,13 @@ func (r *renderer) tool(b *block, width int) string {
 		}
 		tail += sMeta.Render("  · " + strings.Join(meta, " · "))
 	}
-	if b.state == toolDone {
-		tail += "  " + sGreen.Render("✓")
-	} else if b.state == toolFailed {
-		tail += " " + softPill("failed", cDiffDel, cRed)
+	switch b.state {
+	case toolDone:
+		tail += "  " + sOpOK.Render("[OK]")
+	case toolFailed:
+		tail += "  " + sOpErr.Render("[ERR]")
+	case toolRunning:
+		tail += "  " + sOpRun.Render("[RUN]")
 	}
 	if !b.finished.IsZero() && !b.started.IsZero() {
 		if d := b.finished.Sub(b.started); d >= 100*time.Millisecond {
@@ -597,18 +666,22 @@ func (r *renderer) tool(b *block, width int) string {
 		}
 	} else if b.state == toolRunning && !b.started.IsZero() {
 		if d := time.Since(b.started); d >= time.Second {
-			tail += sMeta.Render(fmt.Sprintf("  %.1fs", d.Seconds()))
+			tail += sMeta.Render(fmt.Sprintf(" %.1fs", d.Seconds()))
 		}
 	}
 	toolStyle := sTool
 	if isSub {
 		toolStyle = sAccent2.Bold(true)
 	}
-	headPrefix := icon + " " + toolStyle.Render(displayName(b.name))
+	opLabel := ""
+	if b.op > 0 && !b.nested {
+		opLabel = sMeta.Render(fmt.Sprintf("OP %02d  ", b.op))
+	}
+	headPrefix := icon + " " + opLabel + toolStyle.Render(displayName(b.name))
 	head := headPrefix
 	if s := r.summary(b.name, b.input); s != "" {
-		// Budget summary width against the full prefix AND trailing badges/duration
-		// so long commands with a "failed" pill never overflow or smear colour.
+		// Budget summary width against the full prefix AND trailing status/duration
+		// so long commands with [ERR] never overflow or smear colour.
 		avail := max(width-len(indent)-ansi.StringWidth(headPrefix)-ansi.StringWidth(tail)-3, 6)
 		head += "  " + r.styleSummary(b.name, truncate(s, avail))
 	}
@@ -631,13 +704,32 @@ func (r *renderer) tool(b *block, width int) string {
 	return strings.Join(lines, "\n")
 }
 
-// renderTurnReceipt draws a clear editorial rule closing a turn:
-// ── ✓ Worked for 2.1s · 3 tools · 1.2k in / 180 out ──
+// renderTurnReceiptBlock draws a ledger closing rule carrying turn/op indices:
+// ── T01 · OP 03 · ✓ 2.1s · 3 tools · 1.2k in / 180 out ──
+func renderTurnReceiptBlock(b *block, width int) string {
+	var prefix []string
+	if b.turn > 0 {
+		prefix = append(prefix, fmt.Sprintf("T%02d", b.turn))
+	}
+	if b.op > 0 {
+		prefix = append(prefix, fmt.Sprintf("OP %02d", b.op))
+	}
+	text := termSafe(b.text)
+	if len(prefix) > 0 {
+		text = strings.Join(prefix, " · ") + " · " + text
+	}
+	return renderTurnReceipt(text, width)
+}
+
 func renderTurnReceipt(text string, width int) string {
 	parts := strings.Split(text, " · ")
 	styled := make([]string, 0, len(parts))
 	for _, p := range parts {
 		switch {
+		case strings.HasPrefix(p, "T") && len(p) == 3 && p[1] >= '0' && p[1] <= '9':
+			styled = append(styled, sAccent2.Bold(true).Render(p))
+		case strings.HasPrefix(p, "OP "):
+			styled = append(styled, sAccent.Bold(true).Render(p))
 		case strings.Contains(p, "% cached"):
 			styled = append(styled, sAccent.Render(p))
 		case strings.HasPrefix(p, "$"):
@@ -648,8 +740,8 @@ func renderTurnReceipt(text string, width int) string {
 			styled = append(styled, sLabel.Render(p))
 		}
 	}
-	core := sRuleStrong.Render("── ") + sGreen.Bold(true).Render("✓ ") + strings.Join(styled, sMeta.Render(" · "))
-	target := min(width, 84)
+	core := sRuleStrong.Render("── ") + sOpOK.Render("✓ ") + strings.Join(styled, sMeta.Render(" · "))
+	target := min(width, 88)
 	if pad := target - ansi.StringWidth(core) - 1; pad >= 2 {
 		core += " " + sRuleStrong.Render(strings.Repeat("─", pad))
 	}
@@ -692,7 +784,11 @@ func (r *renderer) renderReadChain(chain []*block, width int) string {
 			break
 		}
 	}
-	head := sGreen.Render("●") + " " + sTool.Render(fmt.Sprintf("%s ×%d", label, len(chain)))
+	opPrefix := ""
+	if chain[0].op > 0 {
+		opPrefix = sMeta.Render(fmt.Sprintf("OP %02d  ", chain[0].op))
+	}
+	head := sGreen.Render(glyphOp) + " " + opPrefix + sTool.Render(fmt.Sprintf("%s ×%d", label, len(chain)))
 	var items []string
 	var totalDur time.Duration
 	for _, b := range chain {
@@ -703,14 +799,14 @@ func (r *renderer) renderReadChain(chain []*block, width int) string {
 		if b.name == "Read" {
 			base := filepath.Base(s)
 			n := strings.Count(b.result, "\n") + 1
-			items = append(items, sText.Render(base)+sFaint.Render(fmt.Sprintf(" (%dL)", n)))
+			items = append(items, sContent.Render(base)+sMeta.Render(fmt.Sprintf(" (%dL)", n)))
 		} else if s != "" {
-			items = append(items, sDim.Render(truncate(s, 22)))
+			items = append(items, sLabel.Render(truncate(s, 22)))
 		}
 	}
-	suffix := sFaint.Render("  [^O]")
+	suffix := "  " + sOpOK.Render("[OK]") + sMeta.Render("  [^O]")
 	if totalDur >= 200*time.Millisecond {
-		suffix = sFaint.Render(fmt.Sprintf("  %.1fs  [^O]", totalDur.Seconds()))
+		suffix = "  " + sOpOK.Render("[OK]") + sMeta.Render(fmt.Sprintf(" %.1fs  [^O]", totalDur.Seconds()))
 	}
 	avail := width - ansi.StringWidth(head) - ansi.StringWidth(suffix) - 2
 	var shown []string
@@ -1145,9 +1241,9 @@ func lineWidth(s string) int {
 			i = skipEscape(s, i)
 		case c >= 0x20 && c <= 0x7e:
 			w++
-		case c == 0xe2 && i+2 < len(s) && ((s[i+1] == 0x94 && s[i+2] >= 0x80 && s[i+2] <= 0x83) || (s[i+1] == 0x96 && s[i+2] >= 0x8c && s[i+2] <= 0x8e)):
-			// Fast path for 1-cell box-drawing rules/bars (─━│┃▌▍▎) used on
-			// nearly every frame row, avoiding a grapheme walk in ansi.StringWidth.
+		case c == 0xe2 && i+2 < len(s) && ((s[i+1] == 0x94 && s[i+2] >= 0x80 && s[i+2] <= 0x83) || (s[i+1] == 0x96 && (s[i+2] >= 0x8c && s[i+2] <= 0x8e || s[i+2] == 0x9a || s[i+2] == 0xb0 || s[i+2] == 0xb1 || s[i+2] == 0xb8)) || (s[i+1] == 0x97 && (s[i+2] == 0x86 || s[i+2] == 0x87)) || (s[i+1] == 0x9d && s[i+2] == 0xaf) || (s[i+1] == 0x86 && s[i+2] == 0xb3)):
+			// Fast path for 1-cell box-drawing rules/bars and ledger glyphs
+			// (─━│┃▌▍▎▚▰▱▸◆◇❯↳), avoiding a grapheme walk in ansi.StringWidth.
 			w++
 			i += 2
 		default:

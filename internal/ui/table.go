@@ -69,9 +69,11 @@ func extractMarkdownTables(src string, width int, expand bool) (string, []mdTabl
 						anyFolded = true
 					}
 					tok := fmt.Sprintf("TEVEUSTABLE%dEND", len(tables))
+					idx := len(tables) + 1
+					label := sMeta.Render(fmt.Sprintf("[TABLE %02d]", idx)) + sRule.Render(" DATA")
 					tables = append(tables, mdTable{
 						token:  tok,
-						output: renderTable(headers, aligns, rows, width, expand),
+						output: label + "\n" + renderTable(headers, aligns, rows, width, expand),
 					})
 					out = append(out, tok)
 					i = j - 1
@@ -376,7 +378,7 @@ func renderBoxTableFolded(headers []string, aligns []int, rows [][]string, maxWi
 	var lines []string
 	lines = append(lines, borderLine("╭", "┬", "╮", "─", sRule.Render))
 	lines = append(lines, paintRow(styledHead, true)...)
-	lines = append(lines, borderLine("┣", "╋", "┫", "━", sRuleStrong.Render))
+	lines = append(lines, borderLine("┣", "╋", "┫", "━", sTableRuleStrong.Render))
 	for i, row := range styledRows {
 		if useRowRules && i > 0 {
 			lines = append(lines, borderLine("├", "┼", "┤", "─", sRule.Render))

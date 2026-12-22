@@ -14,6 +14,7 @@ import (
 func TestBorderStaysOnItsColumn(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	m := New(Config{Dark: true})
+	m.settings.ShowSide = true
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 45})
 	m.add(&block{kind: kindUser, text: "ทำ playbook ใหม่ ⚠ ทดสอบคำสั่งและสำรวจ"})
 	m.add(&block{kind: kindAssistant, text: "## สิ่งที่ควรทำ\n\n| สิ่งที่สร้าง | ค่า |\n|---|---|\n| user | logstash UID 984 ⚠ |\n\nเนื้อความยาว ๆ ที่ต้อง wrap หลายบรรทัด ทำ คำ สำ"})

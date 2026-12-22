@@ -19,38 +19,52 @@ import (
 	"github.com/stawan15/teveus/internal/backend"
 )
 
-const sidebarWidth = 30
+const sidebarWidth = 26
 
-// paneMargin is the horizontal breathing gutter inside the main ledger canvas:
-// 2 cells on desktop so prose, ledger turns, composer and status strip share
-// one crisp vertical alignment line beside the Left Index Rail.
-func (m *Model) paneMargin() int {
-	if m.sideW > 0 && m.paneW() >= 48 {
-		return 2
+// contentGeom returns the left padding and width of the centered reading
+// column inside the main pane (capped at 100 columns so wide screens stay
+// balanced and transcript, composer, popups, approvals, and status strip all
+// share one left edge).
+func (m *Model) contentGeom() (leftPad, contentW int) {
+	pw := m.paneW()
+	minPad := 2
+	if pw < 48 {
+		minPad = 1
 	}
-	return 1
+	if pw < 20 {
+		minPad = 0
+	}
+	avail := max(pw-minPad*2, 1)
+	contentW = min(avail, 100)
+	if pw <= contentW {
+		return 0, pw
+	}
+	leftPad = max((pw-contentW)/2, minPad)
+	return leftPad, contentW
 }
 
-// paneW is the width of the main ledger canvas (full width when the Left Index
-// Rail is hidden or on narrow terminals).
+// paneMargin is the left edge of the centered reading column inside the main pane.
+func (m *Model) paneMargin() int {
+	lp, _ := m.contentGeom()
+	return lp
+}
+
+// paneW is the width of the main canvas (full width when the Left Rail is
+// hidden or on narrow terminals).
 func (m *Model) paneW() int {
 	return max(m.w-m.sideW, 1)
 }
 
-// mastheadRows reports whether the two-line masthead fits (3 rows including its
-// rule line) or collapses to the compact single-line header (2 rows).
+// mastheadHeight is always 2 rows in v3: one single-line header plus one hairline rule.
 func (m *Model) mastheadHeight() int {
-	if m.h >= 14 && m.w >= 60 {
-		return 3
-	}
 	return 2
 }
 
-// topHeight is the chrome above the transcript viewport: the masthead,
+// topHeight is the chrome above the transcript viewport: the header,
 // its hairline divider, and the optional multi-session tab strip.
 func (m *Model) topHeight() int { return m.mastheadHeight() + m.tabsHeight() }
 
-// layout sizes the viewport around the masthead, the bottom area (popup,
+// layout sizes the viewport around the header, the bottom area (popup,
 // composer or approval deck) and the status strip.
 func (m *Model) layout() {
 	if m.w == 0 {
@@ -62,16 +76,13 @@ func (m *Model) layout() {
 
 func (m *Model) layoutWidths() {
 	m.sideW = 0
-	if !m.settings.HideSide && m.w >= 110 {
+	if m.settings.ShowSide && m.w >= 60 {
 		m.sideW = sidebarWidth
 	}
 	m.chatW = m.w - m.sideW
-	// Reserve room for borders, inner padding, and the 2-cell "❯ " prompt.
-	inPad := 6
-	if m.sideW > 0 {
-		inPad = 6 + m.paneMargin()*2
-	}
-	wantW := max(m.paneW()-inPad, 10)
+	_, contentW := m.contentGeom()
+	// Reserve room for "┃ " (2), the "❯ " prompt (2), and 1 trailing pad cell.
+	wantW := max(contentW-5, 10)
 	if m.input.Width() != wantW {
 		m.input.SetWidth(wantW)
 	}
@@ -91,11 +102,12 @@ func (m *Model) refresh() {
 		return
 	}
 	follow := m.vp.AtBottom() || m.vp.TotalLineCount() <= m.vp.Height
-	gutter := strings.Repeat(" ", m.paneMargin())
-	width := min(m.chatW-m.paneMargin()*2-1, 108) // calm editorial measure with breathing room
-	if width < 16 {
-		gutter = " "
-		width = max(m.chatW-3, 8)
+	leftPad, contentW := m.contentGeom()
+	gutter := strings.Repeat(" ", leftPad)
+	width := contentW
+	if width < 8 {
+		gutter = ""
+		width = max(m.chatW, 1)
 	}
 	// The last block is left out of the cache because streaming mutates it.
 	// When the tail is a folded read-tool chain, keep the whole tail run out
@@ -373,132 +385,97 @@ func (m *Model) bottomFitted() string {
 }
 
 type headerKey struct {
-	w, h    int
-	sideW   int
-	cwd     string
-	branch  string
-	model   string
-	mode    string
-	engine  string
-	effort  string
-	theme   string
-	agents  int
-	session int
-	turnSeq int
-	ctx     int
-	ctxMax  int
-	tokIn   int
-	tokOut  int
-}
-
-func (m *Model) headerModelLabel() string {
-	if m.model == "" {
-		return ""
-	}
-	label := sContent.Bold(true).Render(shortModel(m.model))
-	if m.settings.Effort != "" {
-		lvl, _ := m.effortInUse()
-		label = sMeta.Render("effort·") + sAccent2.Render(lvl) + "  " + label
-	}
-	return label
-}
-
-func (m *Model) ledgerTag() string {
-	return sMeta.Render(fmt.Sprintf("[S%d·T%02d]", m.cur+1, m.turnSeq))
+	w, h   int
+	sideW  int
+	cwd    string
+	branch string
+	model  string
+	mode   string
+	effort string
+	theme  string
+	agents int
 }
 
 func (m *Model) header() string {
-	lines := m.mastheadLines()
-	return strings.Join(lines, "\n")
+	return strings.Join(m.mastheadLines(), "\n")
 }
 
-// mastheadLines renders the two-line Signal Ledger masthead (or a single-line
-// compact fallback when height < 14 or width < 60).
+// mastheadLines renders the single-line Quiet Signal header (collapsing
+// gracefully on narrow terminals below 60 columns).
 func (m *Model) mastheadLines() []string {
 	eff := ""
 	if m.settings.Effort != "" {
 		eff, _ = m.effortInUse()
 	}
-	liveIn, liveOut := m.tokIn+m.turnIn, m.tokOut+m.turnOut
 	key := headerKey{
 		w: m.w, h: m.h, sideW: m.sideW, cwd: m.cwd, branch: m.branch,
-		model: m.model, mode: m.mode, engine: m.engine, effort: eff,
-		theme: theme.Name, agents: m.activeSubagents(), session: m.cur,
-		turnSeq: m.turnSeq, ctx: m.context, ctxMax: m.contextMax,
-		tokIn: liveIn, tokOut: liveOut,
+		model: m.model, mode: m.mode, effort: eff,
+		theme: theme.Name, agents: m.activeSubagents(),
 	}
 	if m.headerCache != "" && key == m.headerKeyUsed {
 		return strings.Split(m.headerCache, "\n")
 	}
 
 	brand := " " + sAccent.Bold(true).Render(glyphMark) + " " + sBold.Render("TEVEUS")
-	tag := m.ledgerTag()
 	mode := lipgloss.NewStyle().Foreground(modeColor(m.mode)).Bold(true).Render(modeTag(m.mode))
+	dot := sMeta.Render(" · ")
 
 	fitLine := func(left, right string) string {
 		rPad := " "
 		gap := m.w - lipgloss.Width(left) - lipgloss.Width(right) - len(rPad)
 		if gap < 1 {
-			if right != "" {
-				right = ""
-			}
+			right = ""
 			gap = max(m.w-lipgloss.Width(left)-len(rPad), 0)
 		}
 		return left + strings.Repeat(" ", gap) + right + rPad
 	}
 
-	var lines []string
-	if m.mastheadHeight() == 2 {
-		// Compact single-line header for short or very narrow terminals.
-		left := brand + " " + tag
-		if m.w >= 48 {
-			left += " " + mode
+	var line string
+	if m.w < 60 {
+		left := brand
+		if m.w >= 42 {
+			left += "  " + mode
 		}
 		right := ""
-		if m.model != "" && m.w >= 56 {
-			right = sContent.Render(shortModel(m.model))
-		}
-		lines = []string{fitLine(left, right)}
-	} else {
-		// Line 1: identity, ledger counter, engine/mode tags, effort + model.
-		left := brand + "  " + tag
-		if m.engine == "api" && m.w >= 72 {
-			left += "  " + chip("API", cAccent2)
-		}
-		left += "  " + mode
-		if active := m.activeSubagents(); active > 0 && m.w >= 90 {
-			left += "  " + chip(fmt.Sprintf("%s %d", glyphSub, active), cAccent2)
-		}
-		right := m.headerModelLabel()
-		if m.w-lipgloss.Width(left)-lipgloss.Width(right)-2 < 1 && m.model != "" {
-			right = sContent.Render(shortModel(m.model))
-		}
-		line1 := fitLine(left, right)
-
-		// Line 2: workspace/telemetry strip.
-		var ws []string
-		ws = append(ws, sLabel.Render(shortPath(m.cwd)))
-		if m.branch != "" && m.w >= 68 {
-			ws = append(ws, sMeta.Render("⎇ ")+sAccent2.Render(m.branch))
-		}
-		if m.context > 0 && m.w >= 80 {
-			ctxLimit := 200000.0
-			if m.contextMax > 0 {
-				ctxLimit = float64(m.contextMax)
+		if m.model != "" && m.w >= 48 {
+			cand := sContent.Render(shortModel(m.model))
+			if lipgloss.Width(left)+lipgloss.Width(cand)+2 < m.w {
+				right = cand
 			}
-			frac := float64(m.context) / ctxLimit
-			ws = append(ws, sMeta.Render("ctx ")+bar(frac, 6)+sLabel.Render(fmt.Sprintf(" %2.0f%%", min(frac*100, 100))))
 		}
-		if liveIn+liveOut > 0 && m.w >= 74 {
-			ws = append(ws, sLabel.Render("↑"+fmtTokens(liveIn)+" ↓"+fmtTokens(liveOut)))
+		line = fitLine(left, right)
+	} else {
+		left := brand + "  " + sLabel.Render(shortPath(m.cwd))
+		if m.branch != "" && m.w >= 72 {
+			left += dot + sMeta.Render(m.branch)
 		}
-		line2Left := "   " + strings.Join(ws, sMeta.Render("   "))
-		line2Right := sMeta.Render("? help")
-		line2 := fitLine(line2Left, line2Right)
-		lines = []string{line1, line2}
+		if active := m.activeSubagents(); active > 0 && m.w >= 96 {
+			left += dot + sAccent2.Render(fmt.Sprintf("%s %d", glyphSub, active))
+		}
+		var rightParts []string
+		rightParts = append(rightParts, mode)
+		if eff != "" && m.w >= 78 {
+			rightParts = append(rightParts, sMeta.Render("effort ")+sLabel.Render(eff))
+		}
+		if m.model != "" {
+			rightParts = append(rightParts, sContent.Render(shortModel(m.model)))
+		}
+		right := strings.Join(rightParts, dot)
+		// Drop optional pieces if the line gets tight so path + mode + model survive.
+		if lipgloss.Width(left)+lipgloss.Width(right)+3 > m.w && eff != "" {
+			rightParts = []string{mode}
+			if m.model != "" {
+				rightParts = append(rightParts, sContent.Render(shortModel(m.model)))
+			}
+			right = strings.Join(rightParts, dot)
+		}
+		if lipgloss.Width(left)+lipgloss.Width(right)+3 > m.w {
+			left = brand + "  " + sLabel.Render(truncate(shortPath(m.cwd), max(m.w-lipgloss.Width(brand)-lipgloss.Width(right)-6, 8)))
+		}
+		line = fitLine(left, right)
 	}
-	m.headerCache, m.headerKeyUsed = strings.Join(lines, "\n"), key
-	return lines
+	m.headerCache, m.headerKeyUsed = line, key
+	return []string{line}
 }
 
 // headerRule draws the masthead hairline crossbar, placing a clean ┬
@@ -518,15 +495,15 @@ func (m *Model) headerRule() string {
 	return m.ruleCache
 }
 
-// welcome renders the Signal Ledger boot sheet (no gradients, no rounded boxes).
+// welcome renders the compact Quiet Signal boot sheet (no gradients, no boxes).
 func (m *Model) welcome(width int) string {
-	sheetW := min(max(width-4, 24), 68)
+	sheetW := min(max(width-4, 24), 66)
 	rule := sRule.Render(strings.Repeat("─", sheetW))
 
 	ver := m.cfg.Version
 	titleLeft := sAccent.Bold(true).Render(glyphMark) + " " + sBold.Render("TEVEUS")
 	if sheetW >= 46 {
-		titleLeft += sMeta.Render("  /  terminal coding instrument")
+		titleLeft += sLabel.Render("  quiet terminal coding assistant")
 	}
 	titleRight := ""
 	if ver != "" {
@@ -535,63 +512,63 @@ func (m *Model) welcome(width int) string {
 	tGap := max(sheetW-lipgloss.Width(titleLeft)-lipgloss.Width(titleRight), 1)
 	head := titleLeft + strings.Repeat(" ", tGap) + titleRight
 
-	engineStr := sLabel.Render("API · not connected")
+	engineStr := sLabel.Render("not connected")
 	engineRight := keycap("/login")
 	if m.engine == "api" {
 		if m.model != "" {
-			engineStr = sContent.Render("API · " + shortModel(m.model))
+			engineStr = sContent.Render(shortModel(m.model))
 		} else {
-			engineStr = sContent.Render("API · ready")
+			engineStr = sContent.Render("ready")
 		}
-		engineRight = sOpOK.Render("[ONLINE]")
+		engineRight = sOpOK.Render("online")
 	}
-	modeStr := lipgloss.NewStyle().Foreground(modeColor(m.mode)).Bold(true).Render(modeTag(m.mode))
+	modeStr := lipgloss.NewStyle().Foreground(modeColor(m.mode)).Bold(true).Render(modeLabel(m.mode))
 	branchStr := sMeta.Render("—")
 	if m.branch != "" {
-		branchStr = sAccent2.Render("⎇ " + truncate(m.branch, max(sheetW/3, 8)))
+		branchStr = sLabel.Render(truncate(m.branch, max(sheetW/3, 8)))
 	}
 
 	var body []string
 	if sheetW >= 54 {
 		colW := sheetW/2 - 2
 		pair := func(k1, v1, k2, v2 string) string {
-			left := sMeta.Render(fmt.Sprintf("  %-10s ", k1)) + v1
+			left := sLabel.Render(fmt.Sprintf("  %-10s ", k1)) + v1
 			if lw := lipgloss.Width(left); lw < colW+2 {
 				left += strings.Repeat(" ", colW+2-lw)
 			} else if lw > colW+2 {
 				left = ansi.Truncate(left, colW+2, "")
 			}
-			right := sMeta.Render(fmt.Sprintf("%-7s ", k2)) + v2
+			right := sLabel.Render(fmt.Sprintf("%-7s ", k2)) + v2
 			return left + right
 		}
-		eRow := sMeta.Render(fmt.Sprintf("  %-10s ", "engine")) + engineStr
+		eRow := sLabel.Render(fmt.Sprintf("  %-10s ", "engine")) + engineStr
 		eGap := max(sheetW-lipgloss.Width(eRow)-lipgloss.Width(engineRight), 1)
 		body = []string{
 			pair("workspace", sContent.Render(truncate(shortPath(m.cwd), max(colW-11, 8))), "branch", branchStr),
 			eRow + strings.Repeat(" ", eGap) + engineRight,
-			pair("mode", modeStr, "keys", sLabel.Render("? help  ctrl+k palette")),
+			pair("mode", modeStr, "keys", sMeta.Render("? help · ctrl+k palette")),
 		}
 	} else {
-		keysLabel := "? help  ctrl+k palette"
+		keysLabel := "? help · ctrl+k palette"
 		engShort := engineStr
 		if sheetW < 38 {
-			keysLabel = "? help  ctrl+k"
+			keysLabel = "? help · ctrl+k"
 			if m.engine == "" {
 				engShort = sLabel.Render("offline")
 			}
 		}
 		body = []string{
-			sMeta.Render("  workspace  ") + sContent.Render(truncate(shortPath(m.cwd), max(sheetW-14, 8))),
-			sMeta.Render("  branch     ") + branchStr,
-			sMeta.Render("  engine     ") + engShort + "  " + engineRight,
-			sMeta.Render("  mode       ") + modeStr,
-			sMeta.Render("  keys       ") + sLabel.Render(keysLabel),
+			sLabel.Render("  workspace  ") + sContent.Render(truncate(shortPath(m.cwd), max(sheetW-14, 8))),
+			sLabel.Render("  branch     ") + branchStr,
+			sLabel.Render("  engine     ") + engShort + "  " + engineRight,
+			sLabel.Render("  mode       ") + modeStr,
+			sLabel.Render("  keys       ") + sMeta.Render(keysLabel),
 		}
 	}
 
-	foot := "  " + sAccent.Bold(true).Render(glyphPrompt) + " " + sMeta.Render("type a request, @ file, / command, ! shell")
+	foot := "  " + sAccent.Bold(true).Render(glyphPrompt) + " " + sLabel.Render("type a request, @ file, / command, ! shell")
 	if sheetW < 46 {
-		foot = "  " + sAccent.Bold(true).Render(glyphPrompt) + " " + sMeta.Render("@ file · / cmd · ! shell")
+		foot = "  " + sAccent.Bold(true).Render(glyphPrompt) + " " + sLabel.Render("@ file · / cmd · ! shell")
 	}
 
 	lines := make([]string, 0, len(body)+5)
@@ -664,18 +641,16 @@ func (m *Model) sidebar(height int) string {
 	if m.sideCache != "" && key == m.sideKeyUsed {
 		return m.sideCache
 	}
-	// 2-cell left/right padding inside the Left Index Rail.
-	padX := 2
-	if sideW < 24 {
-		padX = 1
-	}
+	// 1-cell padding inside the 26-column rail leaves 23 cells for unclipped model names.
+	padX := 1
 	w := max(sideW-1-padX*2, 6)
 	var s []string
-	s = append(s, sAccent.Bold(true).Render(glyphMark)+" "+sBold.Render("INDEX"))
 	rule := sRule.Render(strings.Repeat("─", w))
-	section := func(idx, title, right string) {
-		s = append(s, rule)
-		left := sMeta.Render("["+idx+"] ") + sLabel.Bold(true).Render(strings.ToUpper(title))
+	section := func(title, right string) {
+		if len(s) > 0 {
+			s = append(s, "", rule)
+		}
+		left := sLabel.Bold(true).Render(title)
 		if right == "" {
 			s = append(s, left)
 			return
@@ -683,14 +658,13 @@ func (m *Model) sidebar(height int) string {
 		gap := max(w-ansi.StringWidth(left)-ansi.StringWidth(right), 1)
 		s = append(s, left+strings.Repeat(" ", gap)+right)
 	}
-	// Fixed two-column instrument row: label flush-left, value flush-right.
 	kv := func(k, v string) string {
-		lk := sMeta.Render("  " + k)
+		lk := sLabel.Render(k)
 		gap := max(w-ansi.StringWidth(lk)-ansi.StringWidth(v), 1)
 		return lk + strings.Repeat(" ", gap) + v
 	}
 
-	section("01", "SESSION", sMeta.Render(func() string {
+	section("Session", sMeta.Render(func() string {
 		if m.sessionID == "" {
 			return ""
 		}
@@ -698,16 +672,16 @@ func (m *Model) sidebar(height int) string {
 		return id[:min(6, len(id))]
 	}()))
 	if m.model != "" {
-		s = append(s, kv("model", sContent.Render(truncate(shortModel(m.model), max(w-9, 4)))))
+		// Model sits on its own row so long names (e.g. deepseek-v4.1-flash) stay unclipped.
+		s = append(s, sContent.Render(truncate(shortModel(m.model), w)))
 	}
-	s = append(s, kv("mode", lipgloss.NewStyle().Foreground(modeColor(m.mode)).Bold(true).Render(modeTag(m.mode))))
+	s = append(s, kv("mode", lipgloss.NewStyle().Foreground(modeColor(m.mode)).Bold(true).Render(modeLabel(m.mode))))
 	if m.settings.Effort != "" {
 		lvl, capped := m.effortInUse()
-		v := sAccent2.Render(lvl)
+		s = append(s, kv("effort", sContent.Render(lvl)))
 		if capped {
-			v += sMeta.Render(" (" + m.settings.Effort + " capped)")
+			s = append(s, sMeta.Render("  "+m.settings.Effort+" capped"))
 		}
-		s = append(s, kv("effort", v))
 	}
 	liveIn, liveOut, liveCache := m.tokIn+m.turnIn, m.tokOut+m.turnOut, m.tokCache+m.turnCache
 	if m.cost > 0 {
@@ -718,22 +692,44 @@ func (m *Model) sidebar(height int) string {
 		s = append(s, kv("cost", costVal))
 	}
 	if liveIn+liveOut > 0 || m.cost == 0 {
-		tokVal := sContent.Render(truncate("↑"+fmtTokens(liveIn)+" ↓"+fmtTokens(liveOut), max(w-9, 4)))
+		tokVal := sContent.Render(truncate("↑"+fmtTokens(liveIn)+" ↓"+fmtTokens(liveOut), max(w-7, 4)))
 		s = append(s, kv("tokens", tokVal))
 		if liveCache > 0 && liveIn > 0 {
 			if pct := min(liveCache*100/liveIn, 100); pct > 0 {
-				s = append(s, kv("cache", sAccent.Render(fmt.Sprintf("%d%%", pct))))
+				s = append(s, kv("cache", sContent.Render(fmt.Sprintf("%d%%", pct))))
 			}
 		}
 	}
 
-	// [02] AGENTS (shown once a subagent runs).
+	// Usage (context + cache hit gauges with readable labels).
+	if m.planTier != "" || m.context > 0 || m.contextMax > 0 {
+		section("Usage", sMeta.Render(truncate(m.planTier, max(w-7, 4))))
+		ctxLimit := 200000.0
+		if m.contextMax > 0 {
+			ctxLimit = float64(m.contextMax)
+		}
+		frac := float64(m.context) / ctxLimit
+		pct := fmt.Sprintf(" %3.0f%%", min(frac*100, 100))
+		barW := max(w-4-len(pct), 4)
+		s = append(s, sLabel.Render("ctx ")+bar(frac, barW)+sContent.Render(pct))
+		if m.contextMax > 0 {
+			s = append(s, sMeta.Render(fmt.Sprintf("    %s / %s", fmtTokens(m.context), fmtTokens(m.contextMax))))
+		}
+		if liveIn > 0 && liveCache > 0 {
+			cFrac := min(float64(liveCache)/float64(liveIn), 1.0)
+			cPct := fmt.Sprintf(" %3.0f%%", cFrac*100)
+			cBarW := max(w-4-len(cPct), 4)
+			s = append(s, sLabel.Render("hit ")+bar(cFrac, cBarW)+sContent.Render(cPct))
+		}
+	}
+
+	// Agents (shown once a subagent runs).
 	if len(m.subagents) > 0 {
 		tag := sMeta.Render(fmt.Sprintf("%d done", len(m.subagents)))
 		if subActive > 0 {
 			tag = sAccent2.Render(fmt.Sprintf("%d active", subActive))
 		}
-		section("02", "AGENTS", tag)
+		section("Agents", tag)
 		shown := 0
 		for i := len(m.subagents) - 1; i >= 0 && shown < 3; i-- {
 			sub := m.subagents[i]
@@ -749,18 +745,18 @@ func (m *Model) sidebar(height int) string {
 			}
 			tot := sub.tokIn + sub.tokOut
 			if !sub.done {
-				s = append(s, truncate("  "+icon+" "+sContent.Render(sub.desc), w))
+				s = append(s, truncate(icon+" "+sContent.Render(sub.desc), w))
 				detail := sub.step
 				if tot > 0 {
 					detail += " · " + fmtTokens(tot)
 				}
-				s = append(s, truncate(sRule.Render("   └ ")+sLabel.Render(detail), w))
+				s = append(s, truncate(sRule.Render("└ ")+sLabel.Render(detail), w))
 			} else {
 				tokStr := ""
 				if tot > 0 {
 					tokStr = sMeta.Render(fmtTokens(tot))
 				}
-				left := "  " + icon + " " + sLabel.Render(truncate(sub.desc, max(w-ansi.StringWidth(tokStr)-5, 6)))
+				left := icon + " " + sLabel.Render(truncate(sub.desc, max(w-ansi.StringWidth(tokStr)-3, 6)))
 				if tokStr != "" {
 					gap := max(w-ansi.StringWidth(left)-ansi.StringWidth(tokStr), 1)
 					s = append(s, left+strings.Repeat(" ", gap)+tokStr)
@@ -771,12 +767,12 @@ func (m *Model) sidebar(height int) string {
 		}
 	}
 
-	// [03] FILES (shown after edits/writes).
+	// Files (shown after edits/writes).
 	if len(m.touchedFiles) > 0 {
-		section("03", "FILES", sMeta.Render(fmt.Sprint(len(m.touchedFiles))))
+		section("Files", sMeta.Render(fmt.Sprint(len(m.touchedFiles))))
 		for i, tf := range m.touchedFiles {
 			if i >= 4 {
-				s = append(s, sMeta.Render(fmt.Sprintf("  +%d more", len(m.touchedFiles)-4)))
+				s = append(s, sMeta.Render(fmt.Sprintf("+%d more", len(m.touchedFiles)-4)))
 				break
 			}
 			act := sYellow.Render("M")
@@ -794,7 +790,7 @@ func (m *Model) sidebar(height int) string {
 				delta += sRed.Render(fmt.Sprintf("-%d", tf.removed))
 			}
 			name := filepath.Base(tf.path)
-			left := "  " + act + " " + sContent.Render(truncate(name, max(w-ansi.StringWidth(delta)-5, 6)))
+			left := act + " " + sContent.Render(truncate(name, max(w-ansi.StringWidth(delta)-3, 6)))
 			if delta != "" {
 				gap := max(w-ansi.StringWidth(left)-ansi.StringWidth(delta), 1)
 				s = append(s, left+strings.Repeat(" ", gap)+delta)
@@ -804,7 +800,7 @@ func (m *Model) sidebar(height int) string {
 		}
 	}
 
-	// [04] PLAN (shown when tasks/todos exist).
+	// Plan (shown when tasks/todos exist).
 	tasks := m.tasks
 	if len(tasks) == 0 {
 		tasks = todoTasks(m.todos)
@@ -816,86 +812,10 @@ func (m *Model) sidebar(height int) string {
 				done++
 			}
 		}
-		section("04", "PLAN", sMeta.Render(fmt.Sprintf("%d/%d", done, len(tasks))))
-		s = append(s, "  "+bar(float64(done)/float64(len(tasks)), max(w-2, 4)))
+		section("Plan", sMeta.Render(fmt.Sprintf("%d/%d", done, len(tasks))))
+		s = append(s, bar(float64(done)/float64(len(tasks)), max(w, 4)))
 		for _, t := range taskLines(tasks) {
-			s = append(s, truncate("  "+t, w))
-		}
-	}
-
-	// [05] USAGE (segmented gauges).
-	if m.planTier != "" || m.context > 0 || m.contextMax > 0 {
-		section("05", "USAGE", sMeta.Render(truncate(m.planTier, max(w-12, 4))))
-		ctxLimit := 200000.0
-		if m.contextMax > 0 {
-			ctxLimit = float64(m.contextMax)
-		}
-		frac := float64(m.context) / ctxLimit
-		pct := fmt.Sprintf(" %3.0f%%", min(frac*100, 100))
-		barW := max(w-6-len(pct), 4)
-		s = append(s, sMeta.Render("  ctx ")+bar(frac, barW)+sContent.Render(pct))
-		if m.contextMax > 0 {
-			s = append(s, sMeta.Render(fmt.Sprintf("      %s / %s", fmtTokens(m.context), fmtTokens(m.contextMax))))
-		}
-		if liveIn > 0 && liveCache > 0 {
-			cFrac := min(float64(liveCache)/float64(liveIn), 1.0)
-			cPct := fmt.Sprintf(" %3.0f%%", cFrac*100)
-			cBarW := max(w-6-len(cPct), 4)
-			s = append(s, sMeta.Render("  hit ")+bar(cFrac, cBarW)+sAccent.Render(cPct))
-		}
-	}
-
-	// [06] ACTIVITY (recent ops, or workspace info before first tool call).
-	var recent []*block
-	for i := len(m.blocks) - 1; i >= 0 && len(recent) < 4; i-- {
-		if m.blocks[i].kind == kindTool {
-			recent = append(recent, m.blocks[i])
-		}
-	}
-	if len(recent) > 0 && len(s)+len(recent)+2 <= height {
-		section("06", "ACTIVITY", "")
-		for _, b := range recent {
-			icon := sGreen.Render(glyphOp)
-			tag := sOpOK.Render("[OK]")
-			switch b.state {
-			case toolRunning:
-				icon = sAccent.Render(m.r.spin)
-				tag = sOpRun.Render("[RUN]")
-			case toolFailed:
-				icon = sRed.Render(glyphOp)
-				tag = sOpErr.Render("[ERR]")
-			}
-			dur := ""
-			if !b.finished.IsZero() && !b.started.IsZero() {
-				if d := b.finished.Sub(b.started); d >= 100*time.Millisecond {
-					dur = sMeta.Render(fmt.Sprintf(" %.1fs", d.Seconds()))
-				}
-			}
-			right := tag + dur
-			name := displayName(b.name)
-			leftW := max(w-ansi.StringWidth(right)-1, 6)
-			left := "  " + icon + " " + sContent.Render(name)
-			if sum := m.r.summary(b.name, b.input); sum != "" && leftW-ansi.StringWidth(left) > 4 {
-				left += " " + sLabel.Render(sum)
-			}
-			left = truncate(left, leftW)
-			gap := max(w-ansi.StringWidth(left)-ansi.StringWidth(right), 1)
-			s = append(s, left+strings.Repeat(" ", gap)+right)
-		}
-	} else if len(recent) == 0 {
-		var ws []string
-		if m.branch != "" {
-			ws = append(ws, kv("git", sAccent2.Render("⎇ "+truncate(m.branch, max(w-9, 4)))))
-		}
-		if mcpActive > 0 {
-			ws = append(ws, kv("mcp", sContent.Render(fmt.Sprintf("%d active", mcpActive))))
-		}
-		if m.skillCount > 0 {
-			ws = append(ws, kv("skills", sContent.Render(fmt.Sprint(m.skillCount))))
-		}
-		if len(ws) > 0 {
-			section("06", "WORKSPACE", "")
-			s = append(s, ws...)
+			s = append(s, truncate(t, w))
 		}
 	}
 
@@ -981,86 +901,67 @@ func (m *Model) bottomRoom() int {
 	return max(m.h-m.topHeight()-2, 1)
 }
 
-// queueView lists messages waiting for the current turn as numbered ledger rows.
+// queueView lists messages waiting for the current turn as quiet rows aligned
+// with the reading column.
 func (m *Model) queueView() string {
-	pw := m.paneW()
+	leftPad, contentW := m.contentGeom()
+	margin := strings.Repeat(" ", leftPad)
 	var out []string
 	for i, q := range m.queue {
 		if i == 2 && len(m.queue) > 3 {
-			out = append(out, sMeta.Render(fmt.Sprintf(" %s +%d more queued", glyphQueue, len(m.queue)-2)))
+			out = append(out, margin+sMeta.Render(fmt.Sprintf("%s +%d more queued", glyphQueue, len(m.queue)-2)))
 			break
 		}
 		q = strings.Join(strings.Fields(q), " ")
-		out = append(out, sAccent.Render(fmt.Sprintf(" %s %02d ", glyphQueue, i+1))+sContent.Render(truncate(q, max(pw-32, 8))))
+		out = append(out, margin+sAccent.Render(glyphQueue+" ")+sContent.Render(truncate(q, max(contentW-22, 8))))
 	}
 	if len(out) > 0 {
-		out[0] += sMeta.Render("  [ctrl+e] edit")
+		out[0] += sMeta.Render("  ctrl+e edit")
 	}
 	return strings.Join(out, "\n")
 }
 
-// inputView draws the sharp Signal Ledger command-deck composer with the
-// bracketed [MODE] tag set into its top rule.
+// inputView draws the Quiet Signal composer: no full box — a single accent/mode
+// left bar beside a calm Surface band aligned with the reading column.
 func (m *Model) inputView() string {
 	pw := m.paneW()
+	leftPad, contentW := m.contentGeom()
 	li := m.input.LineInfo()
 	key := m.input.Value() + "\x00" + m.mode + "\x00" + theme.Name + "\x00" +
-		fmt.Sprint(pw, "/", m.input.Line(), "/", li.CharOffset, "/", li.ColumnOffset, "/", m.input.Height())
+		fmt.Sprint(pw, "/", leftPad, "/", contentW, "/", m.input.Line(), "/", li.CharOffset, "/", li.ColumnOffset, "/", m.input.Height())
 	if m.inputCache != "" && key == m.inputKey {
 		return m.inputCache
 	}
 	col := modeColor(m.mode)
-	frameCol := cBorder
-	if m.mode != "" && m.mode != "default" {
-		frameCol = col
-	}
-	bc := lipgloss.NewStyle().Foreground(frameCol)
-	label := " " + lipgloss.NewStyle().Foreground(col).Bold(true).Render(modeTag(m.mode)) + " "
-	right := sMeta.Render(" [shift+tab] mode │ [enter] send ")
-	margin := ""
-	boxW := pw
-	if m.sideW > 0 && pw >= 24 {
-		mg := m.paneMargin()
-		margin = strings.Repeat(" ", mg)
-		boxW = pw - mg*2
-	}
-	w := max(boxW-2, 10)
-	topFill := max(w+2-4-lipgloss.Width(label), 0)
-	top := margin + bc.Render("┌─") + label + bc.Render(strings.Repeat("─", topFill)+"─┐") + margin
-	botFill := w + 2 - 3 - lipgloss.Width(right)
-	if botFill < 1 {
-		right = sMeta.Render(" [shift+tab] ")
-		botFill = w + 2 - 3 - lipgloss.Width(right)
-	}
-	if botFill < 0 {
-		right = ""
-		botFill = max(w+2-2, 0)
-		bottom := margin + bc.Render("└"+strings.Repeat("─", botFill)+"┘") + margin
-		bodyRaw := lipgloss.NewStyle().
-			Border(lipgloss.NormalBorder(), false, true, false, true).
-			BorderForeground(frameCol).
-			Padding(0, 1).
-			Width(w).
-			Render(fitWidth(m.input.View(), max(w-2, 1)))
-		var bodyLines []string
-		for _, bl := range strings.Split(bodyRaw, "\n") {
-			bodyLines = append(bodyLines, margin+bl+margin)
+	bar := lipgloss.NewStyle().Foreground(col).Background(cSurface).Bold(true).Render("┃")
+	space := lipgloss.NewStyle().Background(cSurface).Render(" ")
+	margin := strings.Repeat(" ", leftPad)
+	rightPadW := max(pw-leftPad-contentW, 0)
+	rightPad := strings.Repeat(" ", rightPadW)
+	innerW := max(contentW-2, 1)
+	surfPad := lipgloss.NewStyle().Background(cSurface)
+
+	rawLines := strings.Split(m.input.View(), "\n")
+	lines := make([]string, 0, len(rawLines))
+	bgOpen, bgClose, _ := strings.Cut(surfPad.Render(" "), " ")
+	for _, rl := range rawLines {
+		fitted := rl
+		w := lineWidth(rl)
+		if w > innerW {
+			fitted = fitWidth(rl, innerW)
+			w = lineWidth(fitted)
 		}
-		m.inputCache, m.inputKey = top+"\n"+strings.Join(bodyLines, "\n")+"\n"+bottom, key
-		return m.inputCache
+		if w < innerW {
+			fitted += strings.Repeat(" ", innerW-w)
+		}
+		if bgOpen != "" {
+			// Restore the Surface band after any internal SGR reset so the
+			// composer background runs seamlessly from bar to right edge.
+			fitted = bgOpen + strings.ReplaceAll(fitted, "\x1b[0m", "\x1b[0m"+bgOpen) + bgClose
+		}
+		lines = append(lines, margin+bar+space+fitted+rightPad)
 	}
-	bottom := margin + bc.Render("└"+strings.Repeat("─", botFill)) + right + bc.Render("─┘") + margin
-	bodyRaw := lipgloss.NewStyle().
-		Border(lipgloss.NormalBorder(), false, true, false, true).
-		BorderForeground(frameCol).
-		Padding(0, 1).
-		Width(w).
-		Render(fitWidth(m.input.View(), max(w-2, 1)))
-	var bodyLines []string
-	for _, bl := range strings.Split(bodyRaw, "\n") {
-		bodyLines = append(bodyLines, margin+bl+margin)
-	}
-	m.inputCache, m.inputKey = top+"\n"+strings.Join(bodyLines, "\n")+"\n"+bottom, key
+	m.inputCache, m.inputKey = strings.Join(lines, "\n"), key
 	return m.inputCache
 }
 
@@ -1090,16 +991,16 @@ func (m *Model) permView() string {
 	p := m.perms[0]
 	var in map[string]any
 	json.Unmarshal(p.Input, &in)
-	mg := m.paneMargin()
-	boxW := max(pw-mg*2-2, 16)
-	inner := max(boxW-4, 12)
+	mg, contentW := m.contentGeom()
+	boxW := max(contentW-2, 16)
+	inner := max(boxW-2, 12)
 	if pw < 24 {
 		mg = 0
 		boxW = max(pw-2, 14)
-		inner = max(boxW-4, 8)
+		inner = max(boxW-2, 8)
 	}
 
-	title := sYellow.Bold(true).Render("[APPROVAL]") + " " + sBold.Render(displayName(p.ToolName))
+	title := sYellow.Bold(true).Render("Approval") + sMeta.Render(" · ") + sBold.Render(displayName(p.ToolName))
 	if p.Description != "" {
 		room := inner - lipgloss.Width(title) - 3
 		if room > 8 {
@@ -1154,7 +1055,7 @@ func (m *Model) permView() string {
 	}
 	keys := strings.Join(opts, "   ")
 	if len(m.perms) > 1 {
-		keys += sMeta.Render(fmt.Sprintf("   [+%d waiting]", len(m.perms)-1))
+		keys += sMeta.Render(fmt.Sprintf("   +%d waiting", len(m.perms)-1))
 	}
 	var contentLines []string
 	if len(body) > 0 {
@@ -1173,30 +1074,32 @@ func (m *Model) permView() string {
 	return permBox.Render(strings.Join(contentLines, "\n"))
 }
 
-// statusBar renders the segmented Signal Ledger status strip separated by " │ ".
+// statusBar renders the quiet single-line status strip aligned to the reading column.
 func (m *Model) statusBar() string {
 	pw := m.paneW()
-	sep := sRule.Render(" │ ")
+	leftPad, contentW := m.contentGeom()
+	sep := sMeta.Render(" · ")
+	modeWord := lipgloss.NewStyle().Foreground(modeColor(m.mode)).Render(modeLabel(m.mode))
 	var left, right string
 	switch {
 	case len(m.perms) > 0:
-		left = " " + sYellow.Bold(true).Render("[APPROVAL]") + " " + sLabel.Render("waiting")
+		left = sYellow.Bold(true).Render("Approval") + " " + sLabel.Render("waiting")
 		right = hints("y", "allow", "a", "always", "n", "deny")
 	case m.pop.mode == popMention:
-		left = sLabel.Render(" [@] files")
+		left = sLabel.Render("files")
 		right = hints("↑↓", "select", "tab", "insert", "esc", "close")
 	case m.pop.mode == popSlider:
-		left = sAccent.Bold(true).Render(" "+glyphPrompt) + sLabel.Render(" adjust")
+		left = sAccent.Bold(true).Render(glyphPrompt) + " " + sLabel.Render("adjust")
 		right = hints("← →", "adjust", "enter", "save", "esc", "cancel")
 	case m.pop.mode == popReview:
-		left = sAccent.Bold(true).Render(" "+glyphPrompt) + sLabel.Render(" review · nothing changes yet")
+		left = sAccent.Bold(true).Render(glyphPrompt) + " " + sLabel.Render("review · nothing changes yet")
 		right = hints("↑↓", "file", "enter", "restore all", "esc", "back")
 	case m.pop.open():
-		left = sAccent.Bold(true).Render(" "+glyphPrompt) + sLabel.Render(" choose")
+		left = sAccent.Bold(true).Render(glyphPrompt) + " " + sLabel.Render("choose")
 		right = hints("↑↓", "select", "enter", "run", "esc", "close")
 	case m.busy:
 		phase := sAccent.Bold(true).Render(m.phase + "…")
-		left = " " + sAccent.Render(m.r.spin) + " " + phase +
+		left = sAccent.Render(m.r.spin) + " " + phase +
 			sep + sLabel.Render(fmtDur(time.Since(m.turnStart)))
 		if active := m.activeSubagents(); active > 0 {
 			left += sep + sAccent2.Render(fmt.Sprintf("%s %s", glyphSub, plural(active, "%d agent")))
@@ -1206,14 +1109,11 @@ func (m *Model) statusBar() string {
 		}
 		right = hints("esc×2", "stop", "ctrl+o", "details")
 	case m.engine == "":
-		left = " " + sMeta.Bold(true).Render("[OFFLINE]") + " " + sLabel.Render("/login")
+		left = sLabel.Bold(true).Render("offline") + sep + sLabel.Render("/login")
 		right = hints("/login", "connect", "ctrl+k", "palette")
 	default:
-		left = " " + sAccent.Bold(true).Render(glyphMark) + " " + sLabel.Render("ready")
-		if pw >= 84 && m.lastTurnIn+m.lastTurnOut > 0 {
-			left += sep + sMeta.Render("last ↑"+fmtTokens(m.lastTurnIn)+" ↓"+fmtTokens(m.lastTurnOut))
-		}
-		if sp := m.spendLine(); m.sideW == 0 && sp != "" {
+		left = sAccent.Bold(true).Render(glyphMark) + " " + sLabel.Render("ready") + sep + modeWord
+		if sp := m.spendLine(); m.sideW == 0 && sp != "" && contentW >= 78 {
 			left += sep + sMeta.Render(sp)
 		}
 		right = hints("ctrl+k", "palette", "ctrl+b", "rail", "?", "help")
@@ -1225,16 +1125,15 @@ func (m *Model) statusBar() string {
 		}
 		left += "   " + st.Render(m.notice)
 	}
-	padSide := strings.Repeat(" ", m.paneMargin())
-	if !strings.HasPrefix(left, "  ") && m.paneMargin() > 1 {
-		left = " " + left
-	}
-	right += padSide
-	gap := pw - lipgloss.Width(left) - lipgloss.Width(right)
+	margin := strings.Repeat(" ", leftPad)
+	gap := contentW - lipgloss.Width(left) - lipgloss.Width(right)
+	var line string
 	if gap < 1 {
-		return truncate(left, pw)
+		line = truncate(left, contentW)
+	} else {
+		line = truncate(left+strings.Repeat(" ", gap)+right, contentW)
 	}
-	return truncate(left+strings.Repeat(" ", gap)+right, pw)
+	return truncate(margin+line, pw)
 }
 
 // spendLine is this session's use, and every session's when there are several.

@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+### Changed
+
+- Refined the terminal UI to **Quiet Signal** (`docs/design-v3.md`) for calmer readability: single-line header (`▚ TEVEUS`, path/branch, plain coloured mode word, effort, model) with no `[S#·T##]` or `[API]` tags; slimmer 26-column left rail hidden by default at every width and toggled with `ctrl+b`, with muted title-case sections (`Session`, `Usage`, `Agents`, `Files`, `Plan`), full unclipped model names, higher contrast metadata, and no `INDEX` header or `Activity` log; centered ≤100-column reading column aligning transcript, composer, popups, approvals, and status strip; prose without ledger spines or turn numbers, sentence-case bold H2/H3 headings, subtle `SurfaceHi` inline code (accent reserved for links, state, and syntax), blank-line rhythm around code blocks and tables, quiet `▸ Tool  summary  ✓ 2.1s` / `✗ failed` headers, and one-line `✓` turn receipts; frameless left-bar composer on a seamless `Surface` band; plain `·`-separated status hints and unbracketed palette/approval chrome; simplified permission modes to `auto` (default) and `plan` only (`shift+tab` toggles between them; legacy mode names normalise to `auto`).
+
 ## [0.41.0] - 2026-12-22
 
 ### Changed

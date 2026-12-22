@@ -19,7 +19,7 @@ import (
 // Settings persist between runs in ~/.config/teveus/settings.json.
 type Settings struct {
 	Theme      string `json:"theme"`
-	HideSide   bool   `json:"hideSidebar"`
+	ShowSide   bool   `json:"showSidebar,omitempty"`
 	NoMouse    bool   `json:"noMouse"`
 	ToolDetail bool   `json:"toolDetail"`
 

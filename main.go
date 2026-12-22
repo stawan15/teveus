@@ -23,7 +23,7 @@ func main() {
 		os.Exit(mcpCommand(os.Args[2:]))
 	}
 	modelID := flag.String("model", "", "model ID or alias (e.g. provider/model)")
-	mode := flag.String("mode", "", "permission mode: default, acceptEdits, plan, auto")
+	mode := flag.String("mode", "", "permission mode: auto, plan (default auto; legacy names normalise to auto)")
 	resume := flag.String("resume", "", "resume a session by ID")
 	themeName := flag.String("theme", "", "colour theme: signal, minimal, teal, tokyo-night, catppuccin, gruvbox, high-contrast, light")
 	showVersion := flag.Bool("version", false, "print the version and exit")

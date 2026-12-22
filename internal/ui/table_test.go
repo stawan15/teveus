@@ -191,9 +191,9 @@ func TestUnifiedShellOutputAndNoDoubleCodeBar(t *testing.T) {
 
 	view := ansi.Strip(m.View())
 	for _, want := range []string{
-		"▸ OP 01  Shell  go test ./...  [OK] 2.1s",
+		"▸ Shell  go test ./...  ✓ 2.1s",
 		"│ ok  pkg/a",
-		"▸ OP 02  Shell  false  [ERR] 0.4s",
+		"▸ Shell  false  ✗ failed 0.4s",
 		"│ exit status 1",
 		"│ boom",
 	} {

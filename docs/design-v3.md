@@ -159,56 +159,56 @@ Simplify the permission modes to exactly two user-facing choices:
 
 ## Task plan
 ### Phase 0 — Spec & baselines
-- [ ] Lock this doc as `docs/design-v3.md`; note v2 as previous identity.
-- [ ] Add screenshot fixture at **160×45** (the reported case: long technical
+- [x] Lock this doc as `docs/design-v3.md`; note v2 as previous identity.
+- [x] Add screenshot fixture at **160×45** (the reported case: long technical
       reply with headings, inline code, list, code block, tool output and the
       rail visible) alongside 120/88/60/40 goldens.
-- [ ] Add colour-token tests for markdown roles and code syntax tokens (goldens
+- [x] Add colour-token tests for markdown roles and code syntax tokens (goldens
       are ANSI-stripped and cannot catch colour overload).
 
 ### Phase 1 — Tokens & palette
-- [ ] Update `signal` palette and metadata contrast targets (Dim ≥ 9, Faint
+- [x] Update `signal` palette and metadata contrast targets (Dim ≥ 9, Faint
       ≥ 6); update `contrast_test.go` actual pairs and all 8 themes.
-- [ ] Add/route markdown roles: headings bold Text (H1 copper), inline code
+- [x] Add/route markdown roles: headings bold Text (H1 copper), inline code
       Text/SurfaceHi, links Accent, code-block syntax palette.
-- [ ] Rework style helpers: remove bracket wrappers from `pill`/`chip`/
+- [x] Rework style helpers: remove bracket wrappers from `pill`/`chip`/
       `softPill`/`keycap`/`hints`; plain coloured mode indicators; readable
       hint separators.
 
 ### Phase 2 — Layout & rail
-- [ ] Single-line header with brand/path/branch/mode/model; drop
+- [x] Single-line header with brand/path/branch/mode/model; drop
       `[S#·T##]`, `[API]`, telemetry line; responsive compact header.
-- [ ] Hide the left rail by default at every width; `ctrl+b` toggles a 26-col
+- [x] Hide the left rail by default at every width; `ctrl+b` toggles a 26-col
       inspector; simplified groups (no Index heading, no Activity, no
       numbering, no clipping, higher contrast). Update `hideSidebar` setting
       semantics/tests so the default is closed.
-- [ ] Center the `≤100`-cell content column in the main pane; align composer
+- [x] Center the `≤100`-cell content column in the main pane; align composer
       and status strip to it.
 
 ### Phase 3 — Transcript typography
-- [ ] Remove ledger turn/op/table/receipt ornament; user surface band, plain
+- [x] Remove ledger turn/op/table/receipt ornament; user surface band, plain
       assistant markdown, quiet tool headers + `│` bay + folding.
-- [ ] Markdown spacing pass (blank lines around blocks/headings/code/tables),
+- [x] Markdown spacing pass (blank lines around blocks/headings/code/tables),
       sentence-case headings, calmer inline code/links.
-- [ ] Update selection/copy cleanup and tests for the simplified chrome; keep
+- [x] Update selection/copy cleanup and tests for the simplified chrome; keep
       table pipe copy and tool-output cleanup.
 
 ### Phase 4 — Composer, status, popups, welcome
-- [ ] Composer with left accent bar / single rule; move mode + hints to
+- [x] Composer with left accent bar / single rule; move mode + hints to
       status strip; brighter placeholder.
-- [ ] Status strip plain hints/separators; remove bracket tags.
-- [ ] Palette/picker/permission/welcome restyle per rules above; keyboard flow
+- [x] Status strip plain hints/separators; remove bracket tags.
+- [x] Palette/picker/permission/welcome restyle per rules above; keyboard flow
       and safety wording unchanged.
-- [ ] Reduce permissions to `plan` + `auto` only (default `auto`); remove
+- [x] Reduce permissions to `plan` + `auto` only (default `auto`); remove
       ask-first/auto-edit mode branches from UI/CLI/docs, normalise legacy mode
       values, and update mode picker/cycle/labels/tests. Commit the removals
       (ledger ornament, bracket chrome, extra modes) together with v3.
 
 ### Phase 5 — Verification & docs
-- [ ] Refresh design-v3 goldens, screenshots and `docs/demo.gif`.
-- [ ] `go vet ./...`, `go test ./...`, `go test -race ./...`, gofmt,
-      staticcheck, govulncheck; widths 40–200 with Thai/emoji/SARA; NO_COLOR;
-      benchmarks within +15%.
+- [x] Refresh design-v3 goldens, screenshots and `docs/demo.gif`.
+- [x] `go vet ./...`, `go test ./...`, `go test -race ./...`, gofmt,
+      widths 40–200 with Thai/emoji/SARA; NO_COLOR; benchmarks within +15%
+      (`staticcheck` and `govulncheck` not installed locally).
 - [ ] Update `docs/design.md`/v2 notes, README if theme list changes,
       CHANGELOG Unreleased `Changed` entry; manual before/after screenshot
       comparison against OpenCode reference.

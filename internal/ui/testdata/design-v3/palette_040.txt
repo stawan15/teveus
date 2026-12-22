@@ -1,0 +1,16 @@
+ ▚ TEVEUS
+────────────────────────────────────────
+
+ ┌────────────────────────────────────┐
+ │  ❯ type to filter…▏            18  │
+ │ ────────────────────────────────── │
+ │ session                            │
+ │ ▌ New conversation            /cle │
+ │ ar                                 │
+ │   Compact conversation        /com │
+ │ pact                               │
+ │   Resume a conversation…      /res │
+ │ ume                                │
+ ┃ ❯ t
+
+ ❯ choose

@@ -227,12 +227,12 @@ func parseEnum(hint string) []string {
 func (m *Model) popupView() string {
 	p := &m.pop
 	pw := m.paneW()
-	mg := m.paneMargin()
+	mg, contentW := m.contentGeom()
 	if pw < 24 {
 		mg = 0
 	}
-	width := max(pw-mg*2-2, 16)
-	inner := max(width-4, 8)
+	width := max(contentW-2, 16)
+	inner := max(width-2, 8)
 	if p.mode == popSlider {
 		return m.sliderView()
 	}
@@ -241,7 +241,7 @@ func (m *Model) popupView() string {
 		if p.masked && v != "" {
 			v = strings.Repeat("•", min(len([]rune(v)), inner-8))
 		}
-		lines := []string{sAccent.Bold(true).Render(glyphMark + " " + p.title)}
+		lines := []string{sBold.Render(p.title)}
 		if p.hint != "" {
 			lines = append(lines, sLabel.Width(inner).Render(p.hint))
 		}
@@ -312,7 +312,7 @@ func (m *Model) popupView() string {
 			}
 			barRight := ""
 			if countText != "" {
-				barRight = barStyle.Foreground(cDim).Render(" [" + countText + "] ")
+				barRight = barStyle.Foreground(cFaint).Render(" " + countText + " ")
 			}
 			gap := max(inner-lipgloss.Width(barLeft)-lipgloss.Width(barRight), 1)
 			lines = append(lines, barLeft+barStyle.Render(strings.Repeat(" ", gap))+barRight)
@@ -346,15 +346,9 @@ func (m *Model) popupView() string {
 		metaW = max(metaW, lipgloss.Width(termSafe(c.key)))
 		groups[c.group]++
 	}
-	labelW = min(labelW, max(inner/2-5, min(28, inner-12)))
+	labelW = min(labelW, max(inner/2, min(28, inner-8)))
 	metaW = min(metaW, inner/4)
 	grouped := p.query == "" && len(groups) > 1 && !p.flat
-	// Indexed deck prefix "[01] " (5 cells) when there is room.
-	showIdx := inner >= 36
-	idxW := 0
-	if showIdx {
-		idxW = 5
-	}
 
 	// Scroll so the selection stays in view, counting group header lines.
 	start := 0
@@ -376,9 +370,9 @@ func (m *Model) popupView() string {
 			if i > start {
 				lines = append(lines, "")
 			}
-			header := sLabel.Bold(true).Render(strings.ToUpper(termSafe(c.group)))
+			header := sLabel.Bold(true).Render(termSafe(c.group))
 			if len(p.all) > 20 {
-				header += sMeta.Render(fmt.Sprintf(" [%d]", groups[c.group]))
+				header += sMeta.Render(fmt.Sprintf("  %d", groups[c.group]))
 			}
 			lines = append(lines, header)
 		}
@@ -386,32 +380,23 @@ func (m *Model) popupView() string {
 		sel := i == p.sel
 		st := func(x lipgloss.Style) lipgloss.Style {
 			if sel {
-				return sSelRow
+				return x.Background(cSel)
 			}
 			return x
 		}
 
-		idxStr := ""
-		if showIdx {
-			idxStr = fmt.Sprintf("[%02d] ", i+1)
-		}
-		var marker, lab, dsc lipgloss.Style
-		markText := "  "
+		marker, lab, dsc := st(sContent).Render("  "), st(sContent), st(sLabel)
 		if sel {
-			markText = glyphPrompt + " "
-			marker, lab, dsc = sSelRow.Bold(true), sSelRow.Bold(true), sSelRow
-		} else {
-			marker, lab, dsc = sContent, sContent, sLabel
+			marker, lab, dsc = st(sAccent).Bold(true).Render(glyphUser+" "), st(sContent).Bold(true), st(sLabel)
 		}
-		if c.color != "" && !sel {
-			lab = lipgloss.NewStyle().Foreground(c.color)
+		if c.color != "" {
+			lab = st(lipgloss.NewStyle().Foreground(c.color))
+			if sel {
+				marker, lab = st(lipgloss.NewStyle().Foreground(c.color)).Bold(true).Render(glyphUser+" "), lab.Bold(true)
+			}
 		}
 		if held {
-			if sel {
-				lab, dsc = sSelRow, sSelRow
-			} else {
-				lab, dsc = sMeta, sMeta
-			}
+			lab, dsc = st(sMeta), st(sMeta)
 		}
 		label := truncate(termSafe(c.label), max(labelW, 4))
 		label += strings.Repeat(" ", max(labelW-lipgloss.Width(label), 0))
@@ -423,7 +408,7 @@ func (m *Model) popupView() string {
 		}
 		if c.badge != "" {
 			if sel {
-				right += sSelRow.Bold(true).Render("[" + termSafe(strings.ToUpper(c.badge)) + "]")
+				right += st(lipgloss.NewStyle().Foreground(cGreen).Bold(true)).Render(termSafe(c.badge))
 			} else {
 				right += softPill(termSafe(c.badge), cDiffAdd, cGreen)
 			}
@@ -434,16 +419,12 @@ func (m *Model) popupView() string {
 		if meta != "" {
 			right += st(sMeta).Render(truncate(meta, max(metaW, 12)+20))
 		}
-		descW := max(inner-2-idxW-labelW-2-lipgloss.Width(right)-2, 0)
+		descW := max(inner-2-labelW-2-lipgloss.Width(right)-2, 0)
 		desc := truncate(termSafe(c.desc), max(descW, 1))
 		if descW == 0 {
 			desc = ""
 		}
-		idxCell := ""
-		if showIdx {
-			idxCell = st(sMeta).Render(idxStr)
-		}
-		row := marker.Render(markText) + idxCell + lab.Render(label) + st(sContent).Render("  ") + dsc.Render(desc)
+		row := marker + lab.Render(label) + st(sContent).Render("  ") + dsc.Render(desc)
 		gap := inner - lipgloss.Width(row) - lipgloss.Width(right)
 		row += st(sContent).Render(strings.Repeat(" ", max(gap, 1))) + right
 		lines = append(lines, row)
@@ -456,12 +437,9 @@ func (m *Model) popupView() string {
 			foot = hints("↑↓", "select", "enter", "run", "esc", "close")
 		}
 		lines = append(lines, sRule.Render(strings.Repeat("─", max(inner, 1))),
-			sMeta.Render(fmt.Sprintf("[%02d/%02d]", p.sel+1, len(p.list)))+sRule.Render(" │ ")+foot)
+			sMeta.Render(fmt.Sprintf("%d/%d", p.sel+1, len(p.list)))+sMeta.Render(" · ")+foot)
 	}
 	frame := cBorder
-	if p.mode == popPalette {
-		frame = cAccent
-	}
 	if p.accent != "" {
 		frame = p.accent
 	}

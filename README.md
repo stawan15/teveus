@@ -74,7 +74,7 @@ You only need the first three. Press **`?`** inside teveus to see all shortcuts.
 | `shift+enter` | New line (or `ctrl+j`, or `\` then `enter`) |
 | `ctrl+k` | Open command palette |
 | `?` | Show all shortcuts |
-| `shift+tab` | Cycle mode: **ask first** -> **auto-edit** -> **plan only** -> **autopilot** |
+| `shift+tab` | Toggle mode: **auto** <-> **plan** |
 | `@` | Attach a file by name |
 | `ctrl+v` | Paste an image from clipboard |
 | `esc` `esc` | Stop the current task |
@@ -120,7 +120,7 @@ teveus -p "your prompt"
 teveus -p "your prompt" -json   # include cost and token counts
 ```
 
-Tools requiring approval are denied in headless mode unless you pass `-mode acceptEdits` or `-mode auto`.
+Headless mode defaults to `-mode auto`; pass `-mode plan` for a read-only run. Tools blocked by safety guards or deny rules are denied.
 
 Manage MCP servers from the command line:
 

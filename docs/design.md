@@ -1,6 +1,6 @@
 # Design System — Terminal-Native Editorial (v1 baseline)
 
-> **Note:** This v1 spec documents the `v0.40.0` readability baseline (semantic tokens, Table v2, tool result slabs, contrast targets). The active visual identity redesign is specified in [design-v2.md](design-v2.md) (*Signal Ledger*).
+> **Note:** This v1 spec documents the `v0.40.0` readability baseline (semantic tokens, Table v2, tool result slabs, contrast targets). The active visual identity is specified in [design-v3.md](design-v3.md) (*Quiet Signal*); [design-v2.md](design-v2.md) (*Signal Ledger*) is superseded.
 
 teveus aims for a restrained, high-contrast, terminal-native editorial aesthetic: an instrument you can scan quickly at 80–120 columns without visual noise.
 

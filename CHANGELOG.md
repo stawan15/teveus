@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-23
+
 ### Changed
 
 - Refined the terminal UI to **Quiet Signal** (`docs/design-v3.md`) for calmer readability: single-line header (`▚ TEVEUS`, path/branch, plain coloured mode word, effort, model) with no `[S#·T##]` or `[API]` tags; slimmer 26-column left rail hidden by default at every width and toggled with `ctrl+b`, with muted title-case sections (`Session`, `Usage`, `Agents`, `Files`, `Plan`), full unclipped model names, higher contrast metadata, and no `INDEX` header or `Activity` log; centered ≤100-column reading column aligning transcript, composer, popups, approvals, and status strip; prose without ledger spines or turn numbers, sentence-case bold H2/H3 headings, subtle `SurfaceHi` inline code (accent reserved for links, state, and syntax), blank-line rhythm around code blocks and tables, quiet `▸ Tool  summary  ✓ 2.1s` / `✗ failed` headers, and one-line `✓` turn receipts; frameless left-bar composer on a seamless `Surface` band; plain `·`-separated status hints and unbracketed palette/approval chrome; simplified permission modes to `auto` (default) and `plan` only (`shift+tab` toggles between them; legacy mode names normalise to `auto`).
@@ -726,7 +728,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 - Six themes including high contrast, three guidance levels, reduce motion, and full keyboard use.
 - A three-step first-run setup.
 
-[Unreleased]: https://github.com/stawan15/teveus/compare/v0.40.0...HEAD
+[Unreleased]: https://github.com/stawan15/teveus/compare/v0.41.0...HEAD
+[0.42.0]: https://github.com/stawan15/teveus/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/stawan15/teveus/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/stawan15/teveus/compare/v0.39.6...v0.40.0
 [0.39.6]: https://github.com/stawan15/teveus/compare/v0.39.5...v0.39.6

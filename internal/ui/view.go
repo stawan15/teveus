@@ -720,7 +720,7 @@ func (m *Model) sidebar(height int) string {
 		if len(s) > 0 {
 			s = append(s, "", rule)
 		}
-		left := sFaint.Bold(true).Render(strings.ToUpper(title))
+		left := sLabel.Bold(true).Render(strings.ToUpper(title))
 		if right == "" {
 			s = append(s, left)
 			return
@@ -1099,14 +1099,14 @@ func (m *Model) queueView() string {
 	var out []string
 	for i, q := range m.queue {
 		if i == 2 && len(m.queue) > 3 {
-			out = append(out, sFaint.Render(fmt.Sprintf(" … %d more queued", len(m.queue)-2)))
+			out = append(out, sMeta.Render(fmt.Sprintf(" … %d more queued", len(m.queue)-2)))
 			break
 		}
 		q = strings.Join(strings.Fields(q), " ")
-		out = append(out, sFaint.Render(" › "+truncate(q, max(pw-30, 8))))
+		out = append(out, sAccent.Render(" › ")+sContent.Render(truncate(q, max(pw-30, 8))))
 	}
 	if len(out) > 0 {
-		out[0] += sFaint.Render("  click or ctrl+e to edit")
+		out[0] += sMeta.Render("  click or ctrl+e to edit")
 	}
 	return strings.Join(out, "\n")
 }
@@ -1236,7 +1236,7 @@ func (m *Model) permView() string {
 			body = clip(diffLines("", content, inner), min(10, budget))
 		default:
 			b, _ := json.MarshalIndent(in, "", "  ")
-			body = clip(wrapLines(string(b), inner, sDim), min(8, budget))
+			body = clip(wrapLines(string(b), inner, sResultBody), min(8, budget))
 		}
 	}
 	opts := []string{pill(" y ", cGreen) + sText.Render(" allow once")}
@@ -1303,12 +1303,12 @@ func (m *Model) statusBar() string {
 			phase = sAccent.Render(m.phase + "…")
 		}
 		left = " " + sAccent.Render(m.r.spin) + " " + phase +
-			sDim.Render("  "+fmtDur(time.Since(m.turnStart)))
+			sLabel.Render("  "+fmtDur(time.Since(m.turnStart)))
 		if active := m.activeSubagents(); active > 0 {
-			left += sFaint.Render(" · ") + sAccent2.Render("◇ "+plural(active, "%d agent"))
+			left += sMeta.Render(" · ") + sAccent2.Render("◇ "+plural(active, "%d agent"))
 		}
 		if m.turnIn+m.turnOut > 0 {
-			left += sFaint.Render(" · ") + sDim.Render("↑"+fmtTokens(m.turnIn)+" ↓"+fmtTokens(m.turnOut))
+			left += sMeta.Render(" · ") + sLabel.Render("↑"+fmtTokens(m.turnIn)+" ↓"+fmtTokens(m.turnOut))
 		}
 		right = hints("esc×2", "stop", "ctrl+o", "details")
 	case m.engine == "":

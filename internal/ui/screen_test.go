@@ -23,7 +23,7 @@ func TestScreenNeverOverflows(t *testing.T) {
 	// breaks at word boundaries has nowhere to break and draws past its column.
 	unbroken := strings.Repeat("เช็คให้แล้วครับสามรายการนี้เป็นของคนละrepoกับteveusควรmergeไหม", 3)
 	table := "| name | description | notes |\n|---|---|---|\n| " + strings.Repeat("wide cell ", 20) + " | ทำ | 中文 |\n"
-	for _, size := range [][2]int{{40, 12}, {80, 24}, {100, 30}, {160, 40}} {
+	for _, size := range [][2]int{{40, 12}, {56, 18}, {70, 22}, {80, 24}, {100, 30}, {120, 36}, {160, 40}, {200, 45}} {
 		w, h := size[0], size[1]
 		m := New(Config{Dark: true})
 		m.Update(tea.WindowSizeMsg{Width: w, Height: h})

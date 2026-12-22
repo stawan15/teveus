@@ -52,6 +52,7 @@ type block struct {
 	nested   bool
 	open     bool // expanded by clicking
 	closed   bool // collapsed by clicking when global expand is on
+	hasFold  bool // rendered output folded a long table/body and can expand
 	started  time.Time
 	finished time.Time
 
@@ -83,34 +84,173 @@ type block struct {
 func (b *block) invalidate() { b.dirty = true }
 
 type renderer struct {
-	cwd    string
-	md     *glamour.TermRenderer
-	mdW    int
-	expand bool
-	spin   string
+	cwd      string
+	md       *glamour.TermRenderer
+	mdCode   *glamour.TermRenderer
+	mdW      int
+	mdCmdOut bool
+	mdTheme  string
+	expand   bool
+	spin     string
 }
 
 func (r *renderer) markdown(s string, width int) string {
-	if r.md == nil || r.mdW != width {
-		st := markdownStyle()
+	out, _ := r.markdownBlock(s, width, r.expand, false)
+	return out
+}
+
+type mdCode struct {
+	token  string
+	output string
+}
+
+// extractCodeBlocks renders fenced code blocks separately so each line gets a
+// consistent subtle left rule ("▎ ") and surface band without losing Chroma
+// syntax highlighting. Skipped inside kindCmdOut so blocks never double-bar.
+func (r *renderer) extractCodeBlocks(src string, width int, inCmdOut bool) (string, []mdCode) {
+	if inCmdOut || !strings.Contains(src, "```") {
+		return src, nil
+	}
+	lines := strings.Split(src, "\n")
+	var out []string
+	var codes []mdCode
+	for i := 0; i < len(lines); i++ {
+		trimmed := strings.TrimSpace(lines[i])
+		if !strings.HasPrefix(trimmed, "```") {
+			out = append(out, lines[i])
+			continue
+		}
+		j := i + 1
+		for j < len(lines) && !strings.HasPrefix(strings.TrimSpace(lines[j]), "```") {
+			j++
+		}
+		if j >= len(lines) {
+			// Unclosed fence: leave as-is for glamour.
+			out = append(out, lines[i:]...)
+			break
+		}
+		blockSrc := strings.Join(lines[i:j+1], "\n")
+		tok := fmt.Sprintf("TEVEUSCODE%dEND", len(codes))
+		codes = append(codes, mdCode{
+			token:  tok,
+			output: r.renderCodeBlock(blockSrc, width),
+		})
+		out = append(out, tok)
+		i = j
+	}
+	return strings.Join(out, "\n"), codes
+}
+
+func (r *renderer) renderCodeBlock(blockSrc string, width int) string {
+	// Wrap code blocks with room for the "▎ " left rule so Glamour breaks
+	// long lines cleanly on word boundaries instead of leaving orphan chars.
+	if r.mdCode == nil {
 		md, err := glamour.NewTermRenderer(
-			glamour.WithStyles(st),
-			glamour.WithWordWrap(width-2),
+			glamour.WithStyles(markdownStyle(false)),
+			glamour.WithWordWrap(max(width-4, 4)),
 			glamour.WithEmoji(),
 		)
 		if err != nil {
-			return s
+			return blockSrc
 		}
-		r.md, r.mdW = md, width
+		r.mdCode = md
 	}
-	clean, tables := extractMarkdownTables(s, width)
+	rendered, err := r.mdCode.Render(blockSrc)
+	if err != nil {
+		return blockSrc
+	}
+	rawLines := strings.Split(rendered, "\n")
+	// Glamour pads empty lines around fenced code blocks with background spaces;
+	// trim those outer blank lines so the left rule wraps only the code itself.
+	for len(rawLines) > 0 && strings.TrimSpace(ansi.Strip(rawLines[0])) == "" {
+		rawLines = rawLines[1:]
+	}
+	for len(rawLines) > 0 && strings.TrimSpace(ansi.Strip(rawLines[len(rawLines)-1])) == "" {
+		rawLines = rawLines[:len(rawLines)-1]
+	}
+	if len(rawLines) == 0 {
+		return ""
+	}
+	// Prefix with a quiet left rule on the code surface and keep lines within width.
+	bar := sRule.Background(cSurface).Render("▎") + sCodeBlock.Render(" ")
+	inner := max(width-2, 4)
+	var out []string
+	for _, l := range rawLines {
+		l = strings.ReplaceAll(l, "\t", "    ")
+		// Drop trailing whitespace/blank-padding before wrapping so expanding
+		// tabs never pushes Glamour's right-padding spaces onto a blank line.
+		plainR := strings.TrimRight(ansi.Strip(l), " ")
+		if plainR == "" {
+			out = append(out, bar+sCodeBlock.Render(strings.Repeat(" ", inner)))
+			continue
+		}
+		if rw := ansi.StringWidth(plainR); rw < ansi.StringWidth(l) {
+			l = ansi.Truncate(l, rw, "")
+		}
+		var wrapped []string
+		if ansi.StringWidth(l) > inner {
+			for _, wl := range strings.Split(ansi.Wordwrap(l, inner, ""), "\n") {
+				if ansi.StringWidth(wl) > inner {
+					wrapped = append(wrapped, strings.Split(ansi.Hardwrap(wl, inner, false), "\n")...)
+				} else {
+					wrapped = append(wrapped, wl)
+				}
+			}
+		} else {
+			wrapped = []string{l}
+		}
+		for _, piece := range wrapped {
+			if w := ansi.StringWidth(piece); w < inner {
+				piece += sCodeBlock.Render(strings.Repeat(" ", inner-w))
+			}
+			out = append(out, bar+piece)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+func restoreCodeBlocks(rendered string, codes []mdCode) string {
+	if len(codes) == 0 {
+		return rendered
+	}
+	byToken := make(map[string]string, len(codes))
+	for _, cb := range codes {
+		byToken[cb.token] = cb.output
+	}
+	lines := strings.Split(rendered, "\n")
+	for i, l := range lines {
+		plain := strings.TrimSpace(ansi.Strip(l))
+		if out, ok := byToken[plain]; ok {
+			lines[i] = out
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (r *renderer) markdownBlock(s string, width int, expand, inCmdOut bool) (string, bool) {
+	if r.md == nil || r.mdW != width || r.mdCmdOut != inCmdOut || r.mdTheme != theme.Name {
+		st := markdownStyle(inCmdOut)
+		wrapW := max(width-2, 4)
+		md, err := glamour.NewTermRenderer(
+			glamour.WithStyles(st),
+			glamour.WithWordWrap(wrapW),
+			glamour.WithEmoji(),
+		)
+		if err != nil {
+			return s, false
+		}
+		r.md, r.mdCode, r.mdW, r.mdCmdOut, r.mdTheme = md, nil, width, inCmdOut, theme.Name
+	}
+	clean, tables, folded := extractMarkdownTables(s, width, expand)
+	clean, codes := r.extractCodeBlocks(clean, width, inCmdOut)
 	clean, _ = stripMarkdownLinks(clean)
 	out, err := r.md.Render(clean)
 	if err != nil {
-		return s
+		return s, folded
 	}
 	out = listGap(strings.Trim(out, "\n"))
-	return restoreMarkdownTables(out, tables)
+	out = restoreCodeBlocks(out, codes)
+	return restoreMarkdownTables(out, tables), folded
 }
 
 // listGap puts a blank line between the items of a list whose items wrap. A
@@ -173,7 +313,7 @@ func wrapped(plain string) bool {
 }
 
 // markdownStyle keeps replies in the same palette as the rest of the UI.
-func markdownStyle() glamansi.StyleConfig {
+func markdownStyle(inCmdOut bool) glamansi.StyleConfig {
 	st := styles.DarkStyleConfig
 	if !theme.Dark {
 		st = styles.LightStyleConfig
@@ -197,36 +337,43 @@ func markdownStyle() glamansi.StyleConfig {
 	// for a wrapped bullet, so the continuation line is marked instead, below.
 	st.List.LevelIndent = 2
 	st.Heading.Color = str(theme.Accent2)
-	// The rank of a heading has to be visible without reading the text. H1 is
-	// a filled band; H2 is the accent colour; H3 and below are dim, and the
-	// "## " glamour prints in front of each is dropped because the weight and
-	// colour already say it — the marks only added noise to every line.
+	// Clear rank hierarchy without relying on colour alone:
+	// H1 is bold + underlined Accent; H2 is bold uppercase Accent2; H3 is bold
+	// Text; H4-H6 are bold Dim. Markdown "## " prefixes are stripped.
+	st.H1.Prefix = ""
 	st.H1.Color = str(theme.Accent)
 	st.H1.BackgroundColor = nil
 	st.H1.Bold = boolPtr(true)
+	st.H1.Underline = boolPtr(true)
 	st.H2.Color = str(theme.Accent2)
 	st.H2.Bold = boolPtr(true)
 	st.H2.Upper = boolPtr(true)
 	st.H3.Color = str(theme.Text)
 	st.H3.Bold = boolPtr(true)
 	st.H4.Color = str(theme.Dim)
+	st.H4.Bold = boolPtr(true)
 	st.H5.Color = str(theme.Dim)
+	st.H5.Bold = boolPtr(true)
 	st.H6.Color = str(theme.Dim)
+	st.H6.Bold = boolPtr(true)
 	st.H2.Prefix = ""
 	st.H3.Prefix = ""
 	st.H4.Prefix = ""
 	st.H5.Prefix = ""
 	st.H6.Prefix = ""
-	st.BlockQuote.IndentToken = str("  ")
+	st.BlockQuote.IndentToken = str("▎ ")
 	st.BlockQuote.Color = str(theme.Dim)
-	st.BlockQuote.Italic = boolPtr(true)
-	st.Link.Color = str(theme.Accent2)
+	st.BlockQuote.Italic = boolPtr(false)
+	st.Link.Color = str(theme.Accent)
+	st.Link.Underline = boolPtr(true)
 	st.LinkText.Color = str(theme.Accent)
+	st.LinkText.Underline = boolPtr(true)
 	st.Code.Prefix = ""
 	st.Code.Suffix = ""
 	st.Code.Color = str(theme.Accent)
-	st.Code.BackgroundColor = nil
+	st.Code.BackgroundColor = str(theme.SurfaceHi)
 	st.CodeBlock.Color = str(theme.Text)
+	st.CodeBlock.BackgroundColor = str(theme.Surface)
 	st.HorizontalRule.Color = str(theme.Border)
 	st.CodeBlock.Chroma = &glamansi.Chroma{
 		Text:                glamansi.StylePrimitive{Color: str(theme.Text)},
@@ -261,6 +408,17 @@ func markdownStyle() glamansi.StyleConfig {
 
 func boolPtr(b bool) *bool { return &b }
 
+func renderUserCard(text string, width int) string {
+	bar := sAccent.Background(cSurface).Render("┃")
+	bodyW := max(width-1, 1)
+	rendered := sUser.Width(bodyW).Render(termSafe(text))
+	lines := strings.Split(rendered, "\n")
+	for i, l := range lines {
+		lines[i] = bar + l
+	}
+	return strings.Join(lines, "\n")
+}
+
 func (r *renderer) render(b *block, width int) string {
 	if !b.needsPaint(width) {
 		return b.cache
@@ -268,34 +426,43 @@ func (r *renderer) render(b *block, width int) string {
 	var out string
 	switch b.kind {
 	case kindUser:
-		out = sUser.Width(width).Render(termSafe(b.text))
+		out = renderUserCard(b.text, width)
 	case kindAssistant:
 		if b.streaming {
 			// Raw text while streaming; markdown once the block is complete.
 			out = r.streamingText(b, width) + sAccent.Render(" ▍")
 		} else {
-			out = r.markdown(termSafe(b.text), width)
+			expand := (r.expand && !b.closed) || b.open
+			out, b.hasFold = r.markdownBlock(termSafe(b.text), width, expand, false)
 		}
 	case kindTool:
 		out = r.tool(b, width)
 	case kindInfo:
-		out = sDim.Italic(true).Width(width).Render(termSafe(b.text))
+		out = sLabel.Width(width).Render(termSafe(b.text))
 	case kindError:
-		out = sRed.Width(width).Render("✗ " + termSafe(b.text))
+		out = sErrorBody.Width(width).Render("✗ " + termSafe(b.text))
 	case kindTurnEnd:
 		out = renderTurnReceipt(termSafe(b.text), width)
 	case kindCmdOut:
-		// Command output is often Markdown (tables, lists): render it, set
-		// off by a gutter so it reads as output rather than a reply. A line
-		// markdown couldn't break — a long path or URL with no spaces — is
-		// broken here, before the gutter goes on: left to the frame's final
-		// fit, it would be split without its "│" and the output would look
-		// like it had leaked out of the box.
-		inner := max(width-2, 4)
+		// Shell commands (!command) share the exact same header + │ slab +
+		// folding as Bash tool calls so all command output reads uniformly.
+		if b.name != "" {
+			out = r.tool(b, width)
+			break
+		}
+		// Other command output (MCP panel, /diff, /hooks, /permissions) is
+		// often Markdown: render it behind the same "  │ " left rule used by
+		// tool results, breaking long lines before the rule goes on so nothing
+		// leaks out of the block.
+		expand := (r.expand && !b.closed) || b.open
+		inner := max(width-4, 4)
+		mdOut, folded := r.markdownBlock(strings.TrimSpace(termSafe(b.text)), inner, expand, true)
+		b.hasFold = folded
+		rule := sRule.Render("  │ ")
 		var lines []string
-		for _, l := range strings.Split(r.markdown(strings.TrimSpace(termSafe(b.text)), width-2), "\n") {
+		for _, l := range strings.Split(mdOut, "\n") {
 			for _, piece := range strings.Split(ansi.Hardwrap(l, inner, false), "\n") {
-				lines = append(lines, "  "+piece)
+				lines = append(lines, rule+piece)
 			}
 		}
 		out = strings.Join(lines, "\n")
@@ -426,18 +593,20 @@ func (r *renderer) tool(b *block, width int) string {
 		if tot := b.subTokIn + b.subTokOut; tot > 0 {
 			meta = append(meta, fmtTokens(tot)+" tok")
 		}
-		tail += sFaint.Render("  · " + strings.Join(meta, " · "))
+		tail += sMeta.Render("  · " + strings.Join(meta, " · "))
 	}
-	if b.state == toolFailed {
-		tail += "  " + softPill("failed", cDiffDel, cRed)
+	if b.state == toolDone {
+		tail += "  " + sGreen.Render("✓")
+	} else if b.state == toolFailed {
+		tail += " " + softPill("failed", cDiffDel, cRed)
 	}
-	if !b.finished.IsZero() {
-		if d := b.finished.Sub(b.started); d > time.Second {
-			tail += sFaint.Render(fmt.Sprintf("  %.1fs", d.Seconds()))
+	if !b.finished.IsZero() && !b.started.IsZero() {
+		if d := b.finished.Sub(b.started); d >= 100*time.Millisecond {
+			tail += sMeta.Render(fmt.Sprintf(" %.1fs", d.Seconds()))
 		}
 	} else if b.state == toolRunning && !b.started.IsZero() {
 		if d := time.Since(b.started); d >= time.Second {
-			tail += sFaint.Render(fmt.Sprintf("  %.1fs", d.Seconds()))
+			tail += sMeta.Render(fmt.Sprintf("  %.1fs", d.Seconds()))
 		}
 	}
 	toolStyle := sTool
@@ -449,33 +618,30 @@ func (r *renderer) tool(b *block, width int) string {
 	if s := r.summary(b.name, b.input); s != "" {
 		// Budget summary width against the full prefix AND trailing badges/duration
 		// so long commands with a "failed" pill never overflow or smear colour.
-		avail := max(width-len(indent)-ansi.StringWidth(headPrefix)-ansi.StringWidth(tail)-2, 6)
-		head += " " + r.styleSummary(b.name, truncate(s, avail))
+		avail := max(width-len(indent)-ansi.StringWidth(headPrefix)-ansi.StringWidth(tail)-3, 6)
+		head += "  " + r.styleSummary(b.name, truncate(s, avail))
 	}
 	head += tail
 
 	lines := []string{indent + head}
-	body := r.toolBody(b, width-len(indent)-4)
-	branch := sFaint.Render("  ⎿ ")
+	body, folded := r.toolBody(b, width-len(indent)-4)
+	b.hasFold = folded
+	rule := sRule.Render("  │ ")
 	if b.state == toolRunning && isSub {
-		branch = sAccent2.Render("  ⎿ ")
+		rule = sAccent2.Render("  │ ")
 	} else if b.state == toolRunning && (b.name == "Edit" || b.name == "MultiEdit" || b.name == "Write") {
-		branch = sYellow.Render("  ⎿ ")
+		rule = sYellow.Render("  │ ")
 	} else if b.state == toolFailed {
-		branch = sRed.Render("  ⎿ ")
+		rule = sRed.Render("  │ ")
 	}
-	for i, l := range body {
-		prefix := "    "
-		if i == 0 {
-			prefix = branch
-		}
-		lines = append(lines, indent+prefix+l)
+	for _, l := range body {
+		lines = append(lines, indent+rule+l)
 	}
 	return strings.Join(lines, "\n")
 }
 
-// renderTurnReceipt draws a whisper-quiet hairline receipt at the end of a turn
-// (Peak-End Rule): duration, tokens used, cache efficiency, cost and tools.
+// renderTurnReceipt draws a clear editorial rule closing a turn:
+// ── ✓ Worked for 2.1s · 3 tools · 1.2k in / 180 out ──
 func renderTurnReceipt(text string, width int) string {
 	parts := strings.Split(text, " · ")
 	styled := make([]string, 0, len(parts))
@@ -484,30 +650,32 @@ func renderTurnReceipt(text string, width int) string {
 		case strings.Contains(p, "% cached"):
 			styled = append(styled, sAccent.Render(p))
 		case strings.HasPrefix(p, "$"):
-			styled = append(styled, sText.Render(p))
+			styled = append(styled, sContent.Render(p))
+		case strings.HasPrefix(p, "Worked for "):
+			styled = append(styled, sContent.Render(p))
 		default:
-			styled = append(styled, sDim.Render(p))
+			styled = append(styled, sLabel.Render(p))
 		}
 	}
-	core := sBorder.Render("── ") + sGreen.Render("✓ ") + strings.Join(styled, sFaint.Render(" · "))
-	target := min(width, 80)
-	if pad := target - ansi.StringWidth(core) - 1; pad >= 4 {
-		core += " " + sBorder.Render(strings.Repeat("─", pad))
+	core := sRuleStrong.Render("── ") + sGreen.Bold(true).Render("✓ ") + strings.Join(styled, sMeta.Render(" · "))
+	target := min(width, 84)
+	if pad := target - ansi.StringWidth(core) - 1; pad >= 2 {
+		core += " " + sRuleStrong.Render(strings.Repeat("─", pad))
 	}
 	return core
 }
 
-// styleSummary highlights the filename while dimming the parent directory path
-// so file-oriented tool calls scan faster (Law of Figure-Ground).
+// styleSummary highlights filenames while keeping parent directories quiet,
+// and keeps commands/patterns bright so tool headers scan immediately.
 func (r *renderer) styleSummary(name, s string) string {
 	switch name {
 	case "Read", "Write", "Edit", "MultiEdit", "NotebookEdit":
 		if i := strings.LastIndexAny(s, "/\\"); i >= 0 && i+1 < len(s) {
-			return sFaint.Render(s[:i+1]) + sText.Render(s[i+1:])
+			return sMeta.Render(s[:i+1]) + sContent.Render(s[i+1:])
 		}
-		return sText.Render(s)
+		return sContent.Render(s)
 	}
-	return sDim.Render(s)
+	return sContent.Render(s)
 }
 
 // isReadTool reports whether b is a completed, collapsed read-only inspection
@@ -580,64 +748,112 @@ func (r *renderer) renderReadChain(chain []*block, width int) string {
 }
 
 // toolBody renders the details under a tool call: diffs for edits, todo
-// lists, and a preview of the output.
-func (r *renderer) toolBody(b *block, width int) []string {
+// lists, and a preview of the output. It also reports whether the body was
+// truncated so callers can mark the block foldable.
+func (r *renderer) toolBody(b *block, width int) ([]string, bool) {
 	expand := (r.expand && !b.closed) || b.open
 	maxLines := 12
 	if expand {
 		maxLines = 60
 	}
 	if b.state == toolFailed {
-		// The first line says what failed (e.g. "Exit code 2"); the rest is
-		// ordinary output and stays readable in the normal colour.
-		lines := wrapLines(b.result, width, sDim)
+		// Error outputs stay high-contrast in sErrorBody with the first line bold.
+		lines := wrapLines(b.result, width, sErrorBody)
 		if len(lines) > 0 {
 			first, _, _ := strings.Cut(strings.TrimSpace(b.result), "\n")
-			lines[0] = sRed.Render(truncate(first, width))
+			lines[0] = sErrorBody.Bold(true).Render(truncate(first, width))
 		}
-		return clip(lines, maxLines*2)
+		limit := maxLines * 2
+		return clip(lines, limit), len(lines) > limit
 	}
 	switch b.name {
 	case "Edit", "MultiEdit":
-		return clip(r.editDiff(b.input, width), maxLines*4)
+		lines := r.editDiff(b.input, width)
+		limit := maxLines * 4
+		return clip(lines, limit), len(lines) > limit
 	case "Write":
 		content, _ := b.input["content"].(string)
 		if content != "" {
-			return clip(diffLines("", content, width), maxLines)
+			lines := diffLines("", content, width)
+			return clip(lines, maxLines), len(lines) > maxLines
 		}
-		return nil
+		return nil, false
 	case "TodoWrite":
-		return todoLines(b.input)
+		return todoLines(b.input), false
 	case "TaskCreate", "TaskUpdate", "ToolSearch":
 		if b.state == toolDone && !expand {
-			return nil // the header already says it all
+			return nil, false // the header already says it all
 		}
 	case "Read":
 		if b.state == toolDone && !expand {
-			return []string{sDim.Render(plural(strings.Count(b.result, "\n")+1, "read %d line"))}
+			return []string{sLabel.Render(plural(strings.Count(b.result, "\n")+1, "read %d line"))}, false
 		}
 	}
 	if b.result == "" {
-		return nil
+		return nil, false
 	}
-	return clip(wrapLines(b.result, width, sDim), maxLines)
+	lines := wrapLines(b.result, width, sResultBody)
+	return clip(lines, maxLines), len(lines) > maxLines
 }
 
-// unifiedDiff colours a unified diff, dropping the file headers.
+var diffHunkRe = regexp.MustCompile(`^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@`)
+
+// unifiedDiff colours a unified diff with line numbers and clear hunk headers,
+// dropping redundant index/header lines while highlighting file boundaries.
 func unifiedDiff(d string, width int) []string {
 	var out []string
+	oldLine, newLine := 0, 0
+	hasLines := false
+	lineNumW := 3
+	gutterW := lineNumW + 3 // "NNN │ "
+	bodyW := max(width-gutterW, 8)
 	for _, l := range strings.Split(strings.TrimRight(d, "\n"), "\n") {
+		l = strings.ReplaceAll(termSafe(l), "\t", "    ")
 		switch {
+		case strings.HasPrefix(l, "diff --git "):
+			parts := strings.Fields(l)
+			name := ""
+			if len(parts) >= 4 {
+				name = strings.TrimPrefix(parts[3], "b/")
+			}
+			if name != "" {
+				if len(out) > 0 {
+					out = append(out, "")
+				}
+				out = append(out, sBold.Render(truncate(name, width)))
+			}
+			hasLines = false
 		case strings.HasPrefix(l, "Index:"), strings.HasPrefix(l, "==="),
 			strings.HasPrefix(l, "---"), strings.HasPrefix(l, "+++"), strings.HasPrefix(l, "\\"):
 		case strings.HasPrefix(l, "@@"):
-			out = append(out, sFaint.Render(truncate(l, width)))
+			if m := diffHunkRe.FindStringSubmatch(l); m != nil {
+				fmt.Sscanf(m[1], "%d", &oldLine)
+				fmt.Sscanf(m[2], "%d", &newLine)
+				hasLines = true
+			}
+			out = append(out, lipgloss.NewStyle().Background(cSurfaceHi).Foreground(cAccent2).Width(width).Render(truncate(l, width)))
 		case strings.HasPrefix(l, "+"):
-			out = append(out, sDiffAdd.Width(width).Render("+ "+truncate(l[1:], width-2)))
+			g := strings.Repeat(" ", lineNumW) + " │ "
+			if hasLines {
+				g = fmt.Sprintf("%*d │ ", lineNumW, newLine)
+				newLine++
+			}
+			out = append(out, sMeta.Render(g)+sDiffAdd.Width(bodyW).Render("+ "+truncate(l[1:], max(bodyW-2, 4))))
 		case strings.HasPrefix(l, "-"):
-			out = append(out, sDiffDel.Width(width).Render("- "+truncate(l[1:], width-2)))
+			g := strings.Repeat(" ", lineNumW) + " │ "
+			if hasLines {
+				g = fmt.Sprintf("%*d │ ", lineNumW, oldLine)
+				oldLine++
+			}
+			out = append(out, sMeta.Render(g)+sDiffDel.Width(bodyW).Render("- "+truncate(l[1:], max(bodyW-2, 4))))
 		default:
-			out = append(out, sDim.Render("  "+truncate(strings.TrimPrefix(l, " "), width-2)))
+			g := strings.Repeat(" ", lineNumW) + " │ "
+			if hasLines {
+				g = fmt.Sprintf("%*d │ ", lineNumW, newLine)
+				oldLine++
+				newLine++
+			}
+			out = append(out, sMeta.Render(g)+sLabel.Render("  "+truncate(strings.TrimPrefix(l, " "), max(bodyW-2, 4))))
 		}
 	}
 	return out
@@ -685,7 +901,7 @@ func diffLines(old, nw string, width int) []string {
 	}
 	var out []string
 	if pre > 0 {
-		out = append(out, sDim.Render("  "+truncate(a[pre-1], width-2)))
+		out = append(out, sLabel.Render("  "+truncate(a[pre-1], width-2)))
 	}
 	delRows := a[pre : len(a)-suf]
 	addRows := b[pre : len(b)-suf]
@@ -706,7 +922,7 @@ func diffLines(old, nw string, width int) []string {
 		}
 	}
 	if suf > 0 {
-		out = append(out, sDim.Render("  "+truncate(a[len(a)-suf], width-2)))
+		out = append(out, sLabel.Render("  "+truncate(a[len(a)-suf], width-2)))
 	}
 	return out
 }
@@ -761,11 +977,11 @@ func taskLines(tasks []task) []string {
 		content := t.subject
 		switch t.status {
 		case "completed":
-			out = append(out, sGreen.Render("☑ ")+sDim.Strikethrough(true).Render(content))
+			out = append(out, sGreen.Render("☑ ")+sMeta.Strikethrough(true).Render(content))
 		case "in_progress":
 			out = append(out, sAccent.Render("◐ ")+sBold.Render(content))
 		default:
-			out = append(out, sDim.Render("☐ "+content))
+			out = append(out, sContent.Render("☐ "+content))
 		}
 	}
 	return out
@@ -774,7 +990,7 @@ func taskLines(tasks []task) []string {
 func (r *renderer) summary(name string, in map[string]any) string {
 	str := func(k string) string { s, _ := in[k].(string); return s }
 	switch name {
-	case "Bash":
+	case "Bash", "Shell":
 		return firstLine(str("command"))
 	case "Read", "Write", "Edit", "MultiEdit", "NotebookEdit":
 		p := str("file_path")
@@ -900,7 +1116,7 @@ func clip(lines []string, n int) []string {
 		return lines
 	}
 	more := len(lines) - n
-	return append(lines[:n:n], sFaint.Render(fmt.Sprintf("… +%d lines · click or ctrl+o to expand", more)))
+	return append(lines[:n:n], sMeta.Render(fmt.Sprintf("… +%d more lines · click / ctrl+o to expand", more)))
 }
 
 func firstLine(s string) string {
@@ -938,6 +1154,11 @@ func lineWidth(s string) int {
 			i = skipEscape(s, i)
 		case c >= 0x20 && c <= 0x7e:
 			w++
+		case c == 0xe2 && i+2 < len(s) && ((s[i+1] == 0x94 && s[i+2] >= 0x80 && s[i+2] <= 0x83) || (s[i+1] == 0x96 && s[i+2] >= 0x8c && s[i+2] <= 0x8e)):
+			// Fast path for 1-cell box-drawing rules/bars (─━│┃▌▍▎) used on
+			// nearly every frame row, avoiding a grapheme walk in ansi.StringWidth.
+			w++
+			i += 2
 		default:
 			return ansi.StringWidth(s)
 		}

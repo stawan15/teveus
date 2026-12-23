@@ -1,12 +1,12 @@
- ▚ TEVEUS  /proj/teveus          AUTO · deepseek-v4.1-flash
+ teveus  /proj/teveus            AUTO · deepseek-v4.1-flash
 ────────────────────────────────────────────────────────────
 
-  ▌ Check latency and fix the discount bug
+  > Check latency and fix the discount bug
 
-  ▸ Bash  go test ./...  ✓ 2.1s
+  Bash  go test ./...  ok 2.1s
     │ ok  pkg/a
     │ ok  pkg/b
-  ▸ Bash  go test ./ui  ✗ failed 0.8s
+  Bash  go test ./ui  failed 0.8s
     │ Exit code 1
     │ overflow at 40 cols
 
@@ -18,5 +18,5 @@
   Status   ok
   ── 2 ───────────────────────────────────────
   Service  billing
-  ┃ ❯ type a request, @ file, / command, ! shell
-  ▚ ready · auto     ctrl+k palette · ctrl+b rail · ? help
+  > type a request, @ file, / command, ! shell
+  ready · auto       ctrl+k palette · ctrl+b rail · ? help

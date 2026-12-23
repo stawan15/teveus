@@ -37,10 +37,17 @@ func TestTogglesFlipAndSaySo(t *testing.T) {
 		t.Fatal("details didn't toggle back")
 	}
 
-	m.settings.ShowSide = true
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
+	if m.sideW == 0 {
+		t.Fatal("sidebar should auto-show at 160 columns")
+	}
 	m.toggleSidebar()
-	if m.settings.ShowSide {
+	if !m.settings.HideSide || m.sideW != 0 {
 		t.Fatal("sidebar didn't hide")
+	}
+	m.toggleSidebar()
+	if m.settings.HideSide || m.sideW == 0 {
+		t.Fatal("sidebar didn't show again")
 	}
 
 	m.settings.NoMouse = false

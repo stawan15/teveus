@@ -28,7 +28,7 @@ func (m *Model) showPermissions(arg string) tea.Cmd {
 		if err := eng.AddPermissionRule(rule, verb == "deny"); err != nil {
 			m.add(&block{kind: kindError, text: err.Error()})
 		} else {
-			m.note(fmt.Sprintf("✓ %s %s in this project", verb, rule), true)
+			m.note(fmt.Sprintf("%s %s in this project", verb, rule), true)
 		}
 		return nil
 	}

@@ -85,21 +85,10 @@ func (m *Model) reportMCP(st []agent.MCPServerStatus) {
 
 // mcpLine is one server as a list row: its state, what it runs, and its tools.
 func mcpLine(s agent.MCPServerStatus) string {
-	mark := "✗"
-	switch {
-	case s.Disabled:
-		mark = "○"
-	case s.State == "connected":
-		mark = "●"
-	case s.State == "needs approval":
-		mark = "◌"
-	case s.State == "starting":
-		mark = "…"
-	}
 	// Two lines per server: the name and how it stands, then what it runs.
 	// One long line wrapped into the state half-way through, which made the
 	// list hard to scan and pushed the target under the error text.
-	line := fmt.Sprintf("- %s **%s**", mark, s.Name)
+	line := fmt.Sprintf("- **%s**", s.Name)
 	if s.Scope != "" {
 		line += " (" + s.Scope + ")"
 	}
@@ -214,15 +203,15 @@ func (m *Model) mcpChoices(eng *agent.Engine, st []agent.MCPServerStatus) []choi
 func mcpSwitch(s agent.MCPServerStatus) string {
 	switch {
 	case s.Disabled:
-		return sFaint.Render("○")
+		return sFaint.Render("off")
 	case s.State == "connected":
-		return sGreen.Render("●")
+		return sGreen.Render("on")
 	case s.State == "starting":
-		return sAccent.Render("◐")
+		return sAccent.Render("starting")
 	case s.State == "needs approval":
-		return sYellow.Render("◌")
+		return sYellow.Render("pending")
 	default:
-		return sRed.Render("✗")
+		return sRed.Render("failed")
 	}
 }
 

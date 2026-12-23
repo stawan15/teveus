@@ -259,14 +259,13 @@ func New(cfg Config) *Model {
 }
 
 func styleInput(ta *textarea.Model) {
-	surf := lipgloss.NewStyle().Background(cSurface)
 	ta.Prompt = glyphPrompt + " "
-	ta.FocusedStyle.CursorLine = surf
-	ta.FocusedStyle.Placeholder = sLabel.Background(cSurface)
-	ta.FocusedStyle.Text = sContent.Background(cSurface)
-	ta.FocusedStyle.Base = surf
-	ta.FocusedStyle.Prompt = sAccent.Background(cSurface).Bold(true)
-	ta.Cursor.Style = sAccent.Background(cSurface)
+	ta.FocusedStyle.CursorLine = lipgloss.NewStyle()
+	ta.FocusedStyle.Placeholder = sLabel
+	ta.FocusedStyle.Text = sContent
+	ta.FocusedStyle.Base = lipgloss.NewStyle()
+	ta.FocusedStyle.Prompt = sAccent.Bold(true)
+	ta.Cursor.Style = sAccent
 }
 
 func (m *Model) Init() tea.Cmd {
@@ -287,7 +286,7 @@ func (m *Model) startAfterTrust() tea.Cmd {
 	return tea.Batch(m.start(m.cfg.Resume), indexFiles(m.cwd), m.pruneSessions(), m.startupUpdateCheck())
 }
 
-var spinFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+var spinFrames = []string{"|", "/", "-", "\\"}
 
 func tick() tea.Cmd { return tickIn(90 * time.Millisecond) }
 
@@ -1142,7 +1141,14 @@ func (m *Model) toggleDetails() tea.Cmd {
 }
 
 func (m *Model) toggleSidebar() tea.Cmd {
-	m.settings.ShowSide = !m.settings.ShowSide
+	if m.sidebarVisible() {
+		m.settings.HideSide = true
+	} else if m.w < sidebarBreakpoint {
+		m.note(fmt.Sprintf("sidebar needs %d+ columns", sidebarBreakpoint), false)
+		return nil
+	} else {
+		m.settings.HideSide = false
+	}
 	saveSettings(m.settings)
 	m.layout()
 	for _, b := range m.blocks {

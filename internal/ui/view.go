@@ -19,28 +19,30 @@ import (
 	"github.com/stawan15/teveus/internal/backend"
 )
 
-const sidebarWidth = 26
+const (
+	sidebarWidth      = 26
+	sidebarBreakpoint = 140 // auto-show the rail from this width; hidden for tiling/narrow windows
+)
 
-// contentGeom returns the left padding and width of the centered reading
-// column inside the main pane (capped at 100 columns so wide screens stay
-// balanced and transcript, composer, popups, approvals, and status strip all
-// share one left edge).
+// contentGeom returns the outer padding and width of the full-width reading
+// column inside the main pane. Every block — transcript, composer, popups,
+// approvals and status strip — shares these edges so wide screens are used
+// without leaving a floating island, and resizing stays responsive.
 func (m *Model) contentGeom() (leftPad, contentW int) {
 	pw := m.paneW()
-	minPad := 2
-	if pw < 48 {
-		minPad = 1
+	pad := 2
+	if pw < 60 {
+		pad = 1
 	}
-	if pw < 20 {
-		minPad = 0
+	if pw < 24 {
+		pad = 0
 	}
-	avail := max(pw-minPad*2, 1)
-	contentW = min(avail, 100)
-	if pw <= contentW {
-		return 0, pw
-	}
-	leftPad = max((pw-contentW)/2, minPad)
-	return leftPad, contentW
+	return pad, max(pw-pad*2, 1)
+}
+
+// sidebarVisible reports whether the optional rail fits and is not hidden.
+func (m *Model) sidebarVisible() bool {
+	return !m.settings.HideSide && m.w >= sidebarBreakpoint
 }
 
 // paneW is the width of the main canvas (full width when the Left Rail is
@@ -70,13 +72,13 @@ func (m *Model) layout() {
 
 func (m *Model) layoutWidths() {
 	m.sideW = 0
-	if m.settings.ShowSide && m.w >= 60 {
+	if m.sidebarVisible() {
 		m.sideW = sidebarWidth
 	}
 	m.chatW = m.w - m.sideW
 	_, contentW := m.contentGeom()
-	// Reserve room for "┃ " (2), the "❯ " prompt (2), and 1 trailing pad cell.
-	wantW := max(contentW-5, 10)
+	// The textarea renders the "> " prompt itself; fit it to the reading column.
+	wantW := max(contentW, 10)
 	if m.input.Width() != wantW {
 		m.input.SetWidth(wantW)
 	}
@@ -410,7 +412,7 @@ func (m *Model) mastheadLines() []string {
 		return strings.Split(m.headerCache, "\n")
 	}
 
-	brand := " " + sAccent.Bold(true).Render(glyphMark) + " " + sBold.Render("TEVEUS")
+	brand := " " + sBold.Render("teveus")
 	mode := lipgloss.NewStyle().Foreground(modeColor(m.mode)).Bold(true).Render(modeTag(m.mode))
 	dot := sMeta.Render(" · ")
 
@@ -444,7 +446,7 @@ func (m *Model) mastheadLines() []string {
 			left += dot + sMeta.Render(m.branch)
 		}
 		if active := m.activeSubagents(); active > 0 && m.w >= 96 {
-			left += dot + sAccent2.Render(fmt.Sprintf("%s %d", glyphSub, active))
+			left += dot + sAccent2.Render(fmt.Sprintf("agents %d", active))
 		}
 		var rightParts []string
 		rightParts = append(rightParts, mode)
@@ -495,7 +497,7 @@ func (m *Model) welcome(width int) string {
 	rule := sRule.Render(strings.Repeat("─", sheetW))
 
 	ver := m.cfg.Version
-	titleLeft := sAccent.Bold(true).Render(glyphMark) + " " + sBold.Render("TEVEUS")
+	titleLeft := sBold.Render("teveus")
 	if sheetW >= 46 {
 		titleLeft += sLabel.Render("  quiet terminal coding assistant")
 	}
@@ -693,7 +695,7 @@ func (m *Model) sidebar(height int) string {
 		s = append(s, kv("cost", costVal))
 	}
 	if liveIn+liveOut > 0 || m.cost == 0 {
-		tokVal := sContent.Render(truncate("↑"+fmtTokens(liveIn)+" ↓"+fmtTokens(liveOut), max(w-7, 4)))
+		tokVal := sContent.Render(fmtTokens(liveIn) + " / " + fmtTokens(liveOut))
 		s = append(s, kv("tokens", tokVal))
 		if liveCache > 0 && liveIn > 0 {
 			if pct := min(liveCache*100/liveIn, 100); pct > 0 {
@@ -735,29 +737,27 @@ func (m *Model) sidebar(height int) string {
 		for i := len(m.subagents) - 1; i >= 0 && shown < 3; i-- {
 			sub := m.subagents[i]
 			shown++
-			var icon string
+			descStyle := sLabel
 			switch {
 			case !sub.done:
-				icon = sAccent2.Render("◐")
+				descStyle = sContent
 			case sub.failed:
-				icon = sRed.Render("✗")
-			default:
-				icon = sGreen.Render(glyphSub)
+				descStyle = sRed
 			}
 			tot := sub.tokIn + sub.tokOut
 			if !sub.done {
-				s = append(s, truncate(icon+" "+sContent.Render(sub.desc), w))
+				s = append(s, truncate(descStyle.Render(sub.desc), w))
 				detail := sub.step
 				if tot > 0 {
 					detail += " · " + fmtTokens(tot)
 				}
-				s = append(s, truncate(sRule.Render("└ ")+sLabel.Render(detail), w))
+				s = append(s, truncate(sLabel.Render("  "+detail), w))
 			} else {
 				tokStr := ""
 				if tot > 0 {
 					tokStr = sMeta.Render(fmtTokens(tot))
 				}
-				left := icon + " " + sLabel.Render(truncate(sub.desc, max(w-ansi.StringWidth(tokStr)-3, 6)))
+				left := descStyle.Render(truncate(sub.desc, max(w-ansi.StringWidth(tokStr)-3, 6)))
 				if tokStr != "" {
 					gap := max(w-ansi.StringWidth(left)-ansi.StringWidth(tokStr), 1)
 					s = append(s, left+strings.Repeat(" ", gap)+tokStr)
@@ -910,11 +910,11 @@ func (m *Model) queueView() string {
 	var out []string
 	for i, q := range m.queue {
 		if i == 2 && len(m.queue) > 3 {
-			out = append(out, margin+sMeta.Render(fmt.Sprintf("%s +%d more queued", glyphQueue, len(m.queue)-2)))
+			out = append(out, margin+sMeta.Render(fmt.Sprintf("> +%d more queued", len(m.queue)-2)))
 			break
 		}
 		q = strings.Join(strings.Fields(q), " ")
-		out = append(out, margin+sAccent.Render(glyphQueue+" ")+sContent.Render(truncate(q, max(contentW-22, 8))))
+		out = append(out, margin+sAccent.Render("> ")+sContent.Render(truncate(q, max(contentW-22, 8))))
 	}
 	if len(out) > 0 {
 		out[0] += sMeta.Render("  ctrl+e edit")
@@ -922,8 +922,8 @@ func (m *Model) queueView() string {
 	return strings.Join(out, "\n")
 }
 
-// inputView draws the Quiet Signal composer: no full box — a single accent/mode
-// left bar beside a calm Surface band aligned with the reading column.
+// inputView draws the plain CLI-style composer aligned to the reading column:
+// a single "> " prompt on the terminal canvas, no box or band.
 func (m *Model) inputView() string {
 	pw := m.paneW()
 	leftPad, contentW := m.contentGeom()
@@ -933,36 +933,22 @@ func (m *Model) inputView() string {
 	if m.inputCache != "" && key == m.inputKey {
 		return m.inputCache
 	}
-	col := modeColor(m.mode)
-	bar := lipgloss.NewStyle().Foreground(col).Background(cSurface).Bold(true).Render("┃")
-	space := lipgloss.NewStyle().Background(cSurface).Render(" ")
 	margin := strings.Repeat(" ", leftPad)
-	rightPadW := max(pw-leftPad-contentW, 0)
-	rightPad := strings.Repeat(" ", rightPadW)
-	innerW := max(contentW-2, 1)
-	surfPad := lipgloss.NewStyle().Background(cSurface)
-
-	rawLines := strings.Split(m.input.View(), "\n")
-	lines := make([]string, 0, len(rawLines))
-	bgOpen, bgClose, _ := strings.Cut(surfPad.Render(" "), " ")
-	for _, rl := range rawLines {
-		fitted := rl
+	rightPad := strings.Repeat(" ", max(pw-leftPad-contentW, 0))
+	rows := strings.Split(m.input.View(), "\n")
+	out := make([]string, 0, len(rows))
+	for _, rl := range rows {
 		w := lineWidth(rl)
-		if w > innerW {
-			fitted = fitWidth(rl, innerW)
-			w = lineWidth(fitted)
+		if w > contentW {
+			rl = ansi.Truncate(rl, contentW, "")
+			w = lineWidth(rl)
 		}
-		if w < innerW {
-			fitted += strings.Repeat(" ", innerW-w)
+		if w < contentW {
+			rl += strings.Repeat(" ", contentW-w)
 		}
-		if bgOpen != "" {
-			// Restore the Surface band after any internal SGR reset so the
-			// composer background runs seamlessly from bar to right edge.
-			fitted = bgOpen + strings.ReplaceAll(fitted, "\x1b[0m", "\x1b[0m"+bgOpen) + bgClose
-		}
-		lines = append(lines, margin+bar+space+fitted+rightPad)
+		out = append(out, margin+rl+rightPad)
 	}
-	m.inputCache, m.inputKey = strings.Join(lines, "\n"), key
+	m.inputCache, m.inputKey = strings.Join(out, "\n"), key
 	return m.inputCache
 }
 
@@ -1088,32 +1074,32 @@ func (m *Model) statusBar() string {
 		right = hints("y", "allow", "a", "always", "n", "deny")
 	case m.pop.mode == popMention:
 		left = sLabel.Render("files")
-		right = hints("↑↓", "select", "tab", "insert", "esc", "close")
+		right = hints("up/down", "select", "tab", "insert", "esc", "close")
 	case m.pop.mode == popSlider:
-		left = sAccent.Bold(true).Render(glyphPrompt) + " " + sLabel.Render("adjust")
-		right = hints("← →", "adjust", "enter", "save", "esc", "cancel")
+		left = sLabel.Render("adjust")
+		right = hints("left/right", "adjust", "enter", "save", "esc", "cancel")
 	case m.pop.mode == popReview:
-		left = sAccent.Bold(true).Render(glyphPrompt) + " " + sLabel.Render("review · nothing changes yet")
-		right = hints("↑↓", "file", "enter", "restore all", "esc", "back")
+		left = sLabel.Render("review · nothing changes yet")
+		right = hints("up/down", "file", "enter", "restore all", "esc", "back")
 	case m.pop.open():
-		left = sAccent.Bold(true).Render(glyphPrompt) + " " + sLabel.Render("choose")
-		right = hints("↑↓", "select", "enter", "run", "esc", "close")
+		left = sLabel.Render("choose")
+		right = hints("up/down", "select", "enter", "run", "esc", "close")
 	case m.busy:
 		phase := sAccent.Bold(true).Render(m.phase + "…")
 		left = sAccent.Render(m.r.spin) + " " + phase +
 			sep + sLabel.Render(fmtDur(time.Since(m.turnStart)))
 		if active := m.activeSubagents(); active > 0 {
-			left += sep + sAccent2.Render(fmt.Sprintf("%s %s", glyphSub, plural(active, "%d agent")))
+			left += sep + sAccent2.Render(plural(active, "%d agent"))
 		}
 		if m.turnIn+m.turnOut > 0 {
-			left += sep + sLabel.Render("↑"+fmtTokens(m.turnIn)+" ↓"+fmtTokens(m.turnOut))
+			left += sep + sLabel.Render(fmtTokens(m.turnIn)+" in · "+fmtTokens(m.turnOut)+" out")
 		}
-		right = hints("esc×2", "stop", "ctrl+o", "details")
+		right = hints("esc esc", "stop", "ctrl+o", "details")
 	case m.engine == "":
 		left = sLabel.Bold(true).Render("offline") + sep + sLabel.Render("/login")
 		right = hints("/login", "connect", "ctrl+k", "palette")
 	default:
-		left = sAccent.Bold(true).Render(glyphMark) + " " + sLabel.Render("ready") + sep + modeWord
+		left = sOpOK.Render("ready") + sep + modeWord
 		if sp := m.spendLine(); m.sideW == 0 && sp != "" && contentW >= 78 {
 			left += sep + sMeta.Render(sp)
 		}

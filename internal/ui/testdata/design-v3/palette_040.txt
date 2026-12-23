@@ -1,16 +1,16 @@
- ▚ TEVEUS
+ teveus
 ────────────────────────────────────────
 
  ┌────────────────────────────────────┐
- │  ❯ type to filter…▏            18  │
+ │  > type to filter…|            18  │
  │ ────────────────────────────────── │
  │ session                            │
- │ ▌ New conversation            /cle │
+ │ > New conversation            /cle │
  │ ar                                 │
  │   Compact conversation        /com │
  │ pact                               │
  │   Resume a conversation…      /res │
  │ ume                                │
  │   Undo last turn              /und │
- ┃ ❯ type a request, @ file, /
- ❯ choose
+ > type a request, @ file, / command, !
+ choose

@@ -11,7 +11,7 @@ import (
 // A slider picks one of a few ordered levels (reasoning effort, or a CLI
 // command's options): the choices sit on a track and ← → moves along it.
 //
-//	off ●━━━━━━━━━━●━━━━━━━━━━○──────────○ strict
+//	off [#----------#----------.----------.] strict
 
 // neutralFirst colours a scale whose first level means "not set" (auto,
 // off) in grey, and the rest along the spectrum.
@@ -109,16 +109,16 @@ func (m *Model) sliderView() string {
 		}
 		switch {
 		case point == p.sel:
-			bar.WriteString(lipgloss.NewStyle().Foreground(cur).Bold(true).Render("◆"))
+			bar.WriteString(lipgloss.NewStyle().Foreground(cur).Bold(true).Render("#"))
 		case point >= 0 && point < p.sel:
-			bar.WriteString(lipgloss.NewStyle().Foreground(colors[point]).Render("●"))
+			bar.WriteString(lipgloss.NewStyle().Foreground(colors[point]).Render("+"))
 		case point >= 0:
-			bar.WriteString(sFaint.Render("○"))
+			bar.WriteString(sFaint.Render("."))
 		case x < pos[p.sel]:
 			t := float64(x-pos[seg]) / float64(max(pos[seg+1]-pos[seg], 1))
-			bar.WriteString(lipgloss.NewStyle().Foreground(mix(colors[seg], colors[seg+1], t)).Render("━"))
+			bar.WriteString(lipgloss.NewStyle().Foreground(mix(colors[seg], colors[seg+1], t)).Render("="))
 		default:
-			bar.WriteString(sFaint.Render("─"))
+			bar.WriteString(sFaint.Render("-"))
 		}
 	}
 	lines = append(lines, bar.String())
@@ -154,12 +154,12 @@ func (m *Model) sliderView() string {
 		if gap := margin + track - lw - rw - 4; gap >= 1 {
 			lo := lipgloss.NewStyle().Foreground(colors[min(1, n-1)])
 			hi := lipgloss.NewStyle().Foreground(colors[n-1])
-			lines = append(lines, lo.Render("◂ "+p.ends[0])+strings.Repeat(" ", gap)+hi.Render(p.ends[1]+" ▸"))
+			lines = append(lines, lo.Render("< "+p.ends[0])+strings.Repeat(" ", gap)+hi.Render(p.ends[1]+" >"))
 		}
 	}
 
 	if c, ok := p.current(); ok && c.desc != "" {
-		dot := lipgloss.NewStyle().Foreground(cur).Render("● ")
+		dot := lipgloss.NewStyle().Foreground(cur).Render("> ")
 		lines = append(lines, "", dot+sText.Width(inner-2).Render(termSafe(c.desc)))
 	}
 	// Sharp frame in the chosen level's colour.

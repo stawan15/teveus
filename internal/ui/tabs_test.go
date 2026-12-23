@@ -175,7 +175,7 @@ func TestSpendAcrossSessions(t *testing.T) {
 	}
 
 	m.pop.close()
-	m.settings.ShowSide = false
+	m.settings.HideSide = true
 	m.layout()
 	if bar := ansi.Strip(m.statusBar()); !strings.Contains(bar, "$0.250") {
 		t.Fatalf("status bar without a sidebar should show the spend: %q", bar)

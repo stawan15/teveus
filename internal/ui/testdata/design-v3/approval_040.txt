@@ -1,10 +1,10 @@
- ▚ TEVEUS
+ teveus
 ────────────────────────────────────────
 
- ▌ Check latency and fix the discount
- ▌ bug
+ > Check latency and fix the discount
+   bug
 
- ▸ Bash  go test ./...  ✓ 2.1s
+ Bash  go test ./...  ok 2.1s
    │ ok  pkg/a
  ┌────────────────────────────────────┐
  │ Approval · Bash · run tests        │

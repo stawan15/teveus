@@ -43,12 +43,13 @@ func buildV3Model(t *testing.T, w, h int) *Model {
 }
 
 // buildV3WideFixture models the primary 160x45 readability scenario from
-// docs/design-v3.md: long technical reply with headings, inline code, list,
-// code block, tool output, and the slim 26-column rail visible.
+// docs/design-v3.md: a long technical reply with headings, inline code, list,
+// code block, tool output, and the slim 26-column rail beside a full-width
+// reading column.
 func buildV3WideFixture(t *testing.T) *Model {
 	t.Helper()
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
-	m := New(Config{Cwd: "/proj/teveus", Model: "opencode/deepseek-v4.1-flash", Version: "0.42.0", Dark: true, Settings: Settings{Effort: "high", ShowSide: true}})
+	m := New(Config{Cwd: "/proj/teveus", Model: "opencode/deepseek-v4.1-flash", Version: "0.42.0", Dark: true, Settings: Settings{Effort: "high"}})
 	m.engine, m.branch, m.sessionID = "api", "main", "s3abcd"
 	m.context, m.contextMax = 84000, 200000
 	m.tokIn, m.tokOut, m.tokCache = 1200, 180, 760
@@ -78,7 +79,7 @@ func buildV3WideFixture(t *testing.T) *Model {
 }
 
 // TestDesignV3Snapshots verifies the Quiet Signal v3 screens at 160x45 (rail
-// visible, centered 100-col reading column) and 120/88/60/40 columns.
+// visible, full-width reading column) and tiling widths 120/88/60/40.
 // Run UPDATE_SNAP=1 go test ./internal/ui -run TestDesignV3Snapshots to refresh.
 func TestDesignV3Snapshots(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.TrueColor)
@@ -122,12 +123,50 @@ func TestDesignV3Snapshots(t *testing.T) {
 		}
 	}
 
-	t.Run("defaults_closed_rail_and_two_modes", func(t *testing.T) {
+	t.Run("responsive_rail_and_two_modes", func(t *testing.T) {
 		t.Setenv("TEVEUS_CONFIG", t.TempDir())
 		m := New(Config{Dark: true})
-		m.Update(tea.WindowSizeMsg{Width: 160, Height: 45})
-		if m.sideW != 0 {
-			t.Fatalf("left rail must start closed even at 160 cols, got sideW=%d", m.sideW)
+		for _, tc := range []struct {
+			w    int
+			side bool
+		}{{40, false}, {80, false}, {120, false}, {139, false}, {140, true}, {160, true}, {200, true}, {260, true}} {
+			m.Update(tea.WindowSizeMsg{Width: tc.w, Height: 45})
+			if got := m.sideW > 0; got != tc.side {
+				t.Fatalf("width %d: rail visible = %v, want %v", tc.w, got, tc.side)
+			}
+			lp, cw := m.contentGeom()
+			pane := tc.w - m.sideW
+			wantPad := 2
+			if pane < 60 {
+				wantPad = 1
+			}
+			if pane < 24 {
+				wantPad = 0
+			}
+			if lp != wantPad || cw != max(pane-wantPad*2, 1) {
+				t.Fatalf("width %d: contentGeom = (%d,%d), want (%d,%d)", tc.w, lp, cw, wantPad, max(pane-wantPad*2, 1))
+			}
+		}
+		// The breakpoint is responsive in both directions and ctrl+b hides it.
+		m.Update(tea.WindowSizeMsg{Width: 200, Height: 45})
+		m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+		if m.sideW != 0 || m.chatW != 100 {
+			t.Fatalf("resize to 100: sideW=%d chatW=%d, want 0 and 100", m.sideW, m.chatW)
+		}
+		m.Update(tea.WindowSizeMsg{Width: 200, Height: 45})
+		if m.sideW != sidebarWidth {
+			t.Fatalf("resize back to 200: sideW=%d, want %d", m.sideW, sidebarWidth)
+		}
+		m.toggleSidebar()
+		if m.sideW != 0 || !m.settings.HideSide {
+			t.Fatalf("toggle hide at 200: sideW=%d hide=%v", m.sideW, m.settings.HideSide)
+		}
+		m.settings.HideSide = false
+		m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+		before := m.settings.HideSide
+		m.toggleSidebar()
+		if m.settings.HideSide != before {
+			t.Fatal("toggle on a narrow window should explain the breakpoint, not flip it")
 		}
 		if m.mode != "auto" {
 			t.Fatalf("default mode = %q, want auto", m.mode)
@@ -146,7 +185,7 @@ func TestDesignV3Snapshots(t *testing.T) {
 		m := buildV3WideFixture(t)
 		out := m.View()
 		plain := ansi.Strip(out)
-		for _, forbidden := range []string{"[S1", "[API]", "[AUTOPILOT]", "[01]", "[OK]", "[ERR]", "[RUN]", "[TABLE", "◆ 01 AI", "OP 01", "INDEX", "ACTIVITY"} {
+		for _, forbidden := range []string{"[S1", "[API]", "[AUTOPILOT]", "[01]", "[OK]", "[ERR]", "[RUN]", "[TABLE", "◆ 01 AI", "OP 01", "INDEX", "ACTIVITY", "▚", "❯", "▌", "▸", "◇", "↳", "▰", "▱", "✓", "✗", "↑", "↓"} {
 			if strings.Contains(plain, forbidden) {
 				t.Errorf("160x45 fixture still contains v2 chrome %q", forbidden)
 			}
@@ -218,7 +257,7 @@ func TestCopyStripsQuietSignalChrome(t *testing.T) {
 	m := buildV3Model(t, 100, 32)
 	m.sel.has, m.sel.anchor, m.sel.head = true, point{0, 0}, point{len(m.lines) - 1, 200}
 	got := m.selectedText()
-	for _, chrome := range []string{"▸ Bash", "✓ 2.1s", "✗ failed", "✓ 2.9s", "❯", "╭", "╰"} {
+	for _, chrome := range []string{"ok 2.1s", "failed 0.8s", "ok  2.9s", "╭", "╰"} {
 		if strings.Contains(got, chrome) {
 			t.Fatalf("copied text still contains chrome %q:\n%s", chrome, got)
 		}
@@ -240,7 +279,7 @@ func TestCopyStripsQuietSignalChromeAtNarrowWidth(t *testing.T) {
 	m := buildV3Model(t, 60, 40)
 	m.sel.has, m.sel.anchor, m.sel.head = true, point{0, 0}, point{len(m.lines) - 1, 200}
 	got := m.selectedText()
-	for _, chrome := range []string{"✓ 2.9s", "▸ Bash", "✗ failed"} {
+	for _, chrome := range []string{"ok  2.9s", "failed 0.8s"} {
 		if strings.Contains(got, chrome) {
 			t.Fatalf("narrow copied text still contains chrome %q:\n%s", chrome, got)
 		}
@@ -254,7 +293,7 @@ func TestCopyStripsQuietSignalChromeAtWideCenteredWidth(t *testing.T) {
 	m := buildV3WideFixture(t)
 	m.sel.has, m.sel.anchor, m.sel.head = true, point{0, 0}, point{len(m.lines) - 1, 200}
 	got := m.selectedText()
-	for _, chrome := range []string{"▸ Bash", "▸ Edit", "✓ 2.7s", "▌", "▎"} {
+	for _, chrome := range []string{"ok 2.1s", "ok 0.6s", "ok  2.7s", "▌", "▎"} {
 		if strings.Contains(got, chrome) {
 			t.Fatalf("wide copied text still contains chrome %q:\n%s", chrome, got)
 		}
@@ -278,7 +317,7 @@ func TestCopyStripsQuietSignalChromeManyTools(t *testing.T) {
 	m.vp.GotoTop()
 	m.sel.has, m.sel.anchor, m.sel.head = true, point{0, 0}, point{len(m.lines) - 1, 200}
 	got := m.selectedText()
-	for _, chrome := range []string{"▸ Bash", "✓ 1.0s", "✗ failed", "running"} {
+	for _, chrome := range []string{"ok 1.0s", "failed", "running"} {
 		if strings.Contains(got, chrome) {
 			t.Fatalf("many-tool copied text still contains chrome %q", chrome)
 		}

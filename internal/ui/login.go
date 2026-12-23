@@ -37,14 +37,14 @@ func providerStatus(s *agent.Store, p agent.Provider) (string, bool) {
 	switch src {
 	case agent.FromStore:
 		if p.ID == "opencode" {
-			return "✓ OpenCode " + openCodePlanName(cred.BaseURL), true
+			return "OpenCode " + openCodePlanName(cred.BaseURL), true
 		}
-		return "✓ connected", true
+		return "connected", true
 	case agent.FromEnv:
 		if p.ID == "opencode" {
-			return "✓ from $" + env + " · Console", true
+			return "from $" + env + " · Console", true
 		}
-		return "✓ from $" + env, true
+		return "from $" + env, true
 	case agent.FromLocal:
 		return "local server, no key needed", false
 	}
@@ -83,21 +83,15 @@ func (m *Model) openLogin(arg string) tea.Cmd {
 	var cs []choice
 	for _, p := range agent.Providers {
 		p := p
-		status, ok := providerStatus(s, p)
+		status, _ := providerStatus(s, p)
 		label := p.Name
-		if ok {
-			label = "● " + label
-		}
 		cs = append(cs, choice{label: label, value: p.ID, desc: status,
 			run: func(m *Model) tea.Cmd { return m.loginProvider(p) }})
 	}
 	for _, p := range agent.SearchProviders {
 		p := p
-		status, ok := providerStatus(s, p)
+		status, _ := providerStatus(s, p)
 		label := p.Name
-		if ok {
-			label = "● " + label
-		}
 		cs = append(cs, choice{label: label, value: p.ID, desc: status + " · web search", group: "Web search",
 			run: func(m *Model) tea.Cmd { m.keyInput(p); return nil }})
 	}
@@ -221,13 +215,13 @@ func (m *Model) handleLogin(r loginResultMsg) tea.Cmd {
 		}
 	}
 	if r.p.IsSearch() {
-		m.note("✓ "+r.p.Name+" connected · web search is ready", true)
+		m.note(r.p.Name+" connected · web search is ready", true)
 		if eng, ok := m.client.(*agent.Engine); ok {
 			eng.Reload()
 		}
 		return nil
 	}
-	m.note(fmt.Sprintf("✓ %s connected · %d models", r.p.Name, r.n), true)
+	m.note(fmt.Sprintf("%s connected · %d models", r.p.Name, r.n), true)
 	return m.providersChanged()
 }
 

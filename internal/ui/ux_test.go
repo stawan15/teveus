@@ -27,7 +27,7 @@ func press(m *Model, s string) {
 func TestHelpAndSettings(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	m := New(Config{Dark: true})
-	m.Update(tea.WindowSizeMsg{Width: 110, Height: 34})
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 34})
 	if os.Getenv("SNAP") != "" {
 		t.Log("welcome:\n" + plain(m.View()))
 	}
@@ -52,8 +52,8 @@ func TestHelpAndSettings(t *testing.T) {
 	// toggle "Sidebar" (2nd row) and stay in the list
 	press(m, "down")
 	press(m, "enter")
-	if !m.settings.ShowSide || m.pop.title != "Settings" || m.pop.sel != 1 {
-		t.Fatalf("sidebar=%v title=%q sel=%d", m.settings.ShowSide, m.pop.title, m.pop.sel)
+	if !m.settings.HideSide || m.pop.title != "Settings" || m.pop.sel != 1 {
+		t.Fatalf("hideSidebar=%v title=%q sel=%d", m.settings.HideSide, m.pop.title, m.pop.sel)
 	}
 }
 

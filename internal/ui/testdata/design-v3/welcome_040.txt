@@ -1,7 +1,7 @@
- ▚ TEVEUS
+ teveus
 ────────────────────────────────────────
 
-   ▚ TEVEUS                   v0.42.0
+   teveus                     v0.42.0
    ──────────────────────────────────
      workspace  /proj/teveus
      branch     main
@@ -9,8 +9,8 @@
      mode       auto
      keys       ? help · ctrl+k
    ──────────────────────────────────
-     ❯ @ file · / cmd · ! shell
+     > @ file · / cmd · ! shell
 
 
- ┃ ❯ type a request, @ file, /
+ > type a request, @ file, / command, !
  offline · /login

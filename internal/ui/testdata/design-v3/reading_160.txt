@@ -1,45 +1,45 @@
- ▚ TEVEUS  /proj/teveus · main                                                                                AUTO · effort high · opencode/deepseek-v4.1-flash
+ teveus  /proj/teveus · main                                                                                  AUTO · effort high · opencode/deepseek-v4.1-flash
 ─────────────────────────┬──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
  Session          s3abcd │
- opencode/               │                 ▌ Explain why discount calculation failed and summarize the patch
+ opencode/               │  > Explain why discount calculation failed and summarize the patch
  deepseek-v4.1-flash     │
- mode               auto │                 ▸ Bash  go test ./internal/pricing/...  ✓ 2.1s
- effort             high │                   │ ok  internal/pricing  0.14s
- cost             $0.015 │                   │ PASS
- tokens       ↑1.2k ↓180 │                 ▸ Edit  internal/pricing/cart.go  ✓ 0.6s
- cache               63% │                   │ - return sum * discount
-                         │                   │ + return sum * (1 - discount)
+ mode               auto │  Bash  go test ./internal/pricing/...  ok 2.1s
+ effort             high │    │ ok  internal/pricing  0.14s
+ cost             $0.015 │    │ PASS
+ tokens       1.2k / 180 │  Edit  internal/pricing/cart.go  ok 0.6s
+ cache               63% │    │ - return sum * discount
+                         │    │ + return sum * (1 - discount)
  ─────────────────────── │
- Usage                   │                 Discount bug fix
- ctx ▰▰▰▰▰▰▱▱▱▱▱▱▱▱  42% │
-     84.0k / 200.0k      │                 Root cause
- hit ▰▰▰▰▰▰▰▰▰▱▱▱▱▱  63% │
-                         │                 In cart.go, the helper Total returned the discount amount instead of the discounted total. See the
- ─────────────────────── │                 pricing spec for rounding rules.
+ Usage                   │  Discount bug fix
+ ctx ######........  42% │
+     84.0k / 200.0k      │  Root cause
+ hit #########.....  63% │
+                         │  In cart.go, the helper Total returned the discount amount instead of the discounted total. See the pricing spec for rounding
+ ─────────────────────── │  rules.
  Files                 1 │
- M cart.go         +1 -1 │                 • discount represents a fraction in [0, 1].
-                         │                 • Callers expect sum * (1 - discount) after clamping.
-                         │                 • Existing unit tests checked only discount = 0.
+ M cart.go         +1 -1 │  • discount represents a fraction in [0, 1].
+                         │  • Callers expect sum * (1 - discount) after clamping.
+                         │  • Existing unit tests checked only discount = 0.
                          │
-                         │                 Patch applied
+                         │  Patch applied
                          │
-                         │                 ▎ // Total applies a fractional discount to sum.
-                         │                 ▎ func Total(items []float64, discount float64) float64 {
-                         │                 ▎     sum := 0.0
-                         │                 ▎     for _, v := range items {
-                         │                 ▎         sum += v
-                         │                 ▎     }
-                         │                 ▎     return sum * (1 - discount)
-                         │                 ▎ }
+                         │  // Total applies a fractional discount to sum.
+                         │  func Total(items []float64, discount float64) float64 {
+                         │      sum := 0.0
+                         │      for _, v := range items {
+                         │          sum += v
+                         │      }
+                         │      return sum * (1 - discount)
+                         │  }
                          │
-                         │                 ╭───────────┬────────┬───────╮
-                         │                 │ Case      │ Before │ After │
-                         │                 ┣━━━━━━━━━━━╋━━━━━━━━╋━━━━━━━┫
-                         │                 │ 100 @ 10% │  10.00 │ 90.00 │
-                         │                 │ 50 @ 20%  │  10.00 │ 40.00 │
-                         │                 ╰───────────┴────────┴───────╯
+                         │  ╭───────────┬────────┬───────╮
+                         │  │ Case      │ Before │ After │
+                         │  ┣━━━━━━━━━━━╋━━━━━━━━╋━━━━━━━┫
+                         │  │ 100 @ 10% │  10.00 │ 90.00 │
+                         │  │ 50 @ 20%  │  10.00 │ 40.00 │
+                         │  ╰───────────┴────────┴───────╯
                          │
-                         │                 ✓ 2.7s · 2 tools · 1.2k in / 180 out · 63% cached · $0.015
+                         │  ok  2.7s · 2 tools · 1.2k in / 180 out · 63% cached · $0.015
                          │
-                         │                 ┃ ❯ type a request, @ file, / command, ! shell
-                         │                 ▚ ready · auto                                                 ctrl+k palette · ctrl+b rail · ? help
+                         │  > type a request, @ file, / command, ! shell
+                         │  ready · auto                                                                                 ctrl+k palette · ctrl+b rail · ? help

@@ -1,27 +1,25 @@
- ▚ TEVEUS  /proj/teveus · main                                                 AUTO · effort high · deepseek-v4.1-flash
+ teveus  /proj/teveus · main                                                   AUTO · effort high · deepseek-v4.1-flash
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-          ▌ Check latency and fix the discount bug
+  > Check latency and fix the discount bug
 
-          ▸ Bash  go test ./...  ✓ 2.1s
-            │ ok  pkg/a
-            │ ok  pkg/b
-          ▸ Bash  go test ./ui  ✗ failed 0.8s
-            │ Exit code 1
-            │ overflow at 40 cols
+  Bash  go test ./...  ok 2.1s
+    │ ok  pkg/a
+    │ ok  pkg/b
+  Bash  go test ./ui  failed 0.8s
+    │ Exit code 1
+    │ overflow at 40 cols
 
-          Updated cart.go and recorded latencies:
+  Updated cart.go and recorded latencies:
 
-          ╭─────────┬─────────┬────────╮
-          │ Service │ Latency │ Status │
-          ┣━━━━━━━━━╋━━━━━━━━━╋━━━━━━━━┫
-          │ auth    │  12.4ms │ ok     │
-          │ billing │ 148.0ms │ warn   │
-          ╰─────────┴─────────┴────────╯
+  ╭─────────┬─────────┬────────╮
+  │ Service │ Latency │ Status │
+  ┣━━━━━━━━━╋━━━━━━━━━╋━━━━━━━━┫
+  │ auth    │  12.4ms │ ok     │
+  │ billing │ 148.0ms │ warn   │
+  ╰─────────┴─────────┴────────╯
 
-          ✓ 2.9s · 2 tools · 1.2k in / 180 out · 63% cached
-
-
+  ok  2.9s · 2 tools · 1.2k in / 180 out · 63% cached
 
 
 
@@ -30,5 +28,7 @@
 
 
 
-          ┃ ❯ type a request, @ file, / command, ! shell
-          ▚ ready · auto · 1.2k in · 180 out                             ctrl+k palette · ctrl+b rail · ? help
+
+
+  > type a request, @ file, / command, ! shell
+  ready · auto · 1.2k in · 180 out                                               ctrl+k palette · ctrl+b rail · ? help

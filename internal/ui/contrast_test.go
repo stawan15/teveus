@@ -76,7 +76,7 @@ func TestThemeTokenContrast(t *testing.T) {
 				{"sTableHeader", th.Text, headerBg, 7.0},
 				{"sCodeBlock", th.Text, th.Surface, 7.0},
 				{"sUser", th.Text, th.Surface, 7.0},
-				{"sCodeInline", th.Text, th.SurfaceHi, 7.0},
+				{"sCodeInline", th.Yellow, bg, 4.5},
 				{"sErrorBody", th.Red, bg, 4.5},
 				{"accent", th.Accent, bg, 4.5},
 				{"accent2", th.Accent2, bg, 4.5},
@@ -117,11 +117,11 @@ func TestMarkdownColorRoles(t *testing.T) {
 	if st.H1.Color == nil || *st.H1.Color != theme.Accent {
 		t.Fatalf("H1 color = %v, want Accent %s", st.H1.Color, theme.Accent)
 	}
-	if st.Code.Color == nil || *st.Code.Color != theme.Text {
-		t.Fatalf("inline code color = %v, want Text %s (avoid accent confetti)", st.Code.Color, theme.Text)
+	if st.Code.Color == nil || *st.Code.Color != theme.Yellow {
+		t.Fatalf("inline code color = %v, want warm Yellow %s", st.Code.Color, theme.Yellow)
 	}
-	if st.Code.BackgroundColor == nil || *st.Code.BackgroundColor != theme.SurfaceHi {
-		t.Fatalf("inline code bg = %v, want SurfaceHi %s", st.Code.BackgroundColor, theme.SurfaceHi)
+	if st.Code.BackgroundColor != nil && *st.Code.BackgroundColor != "" {
+		t.Fatalf("inline code bg = %q, want no chip background", *st.Code.BackgroundColor)
 	}
 	if st.Link.Color == nil || *st.Link.Color != theme.Accent {
 		t.Fatalf("link color = %v, want Accent %s", st.Link.Color, theme.Accent)
@@ -178,14 +178,14 @@ func TestNoColorGlyphFallback(t *testing.T) {
 			t.Errorf("ANSI color sequence leaked in Ascii/NO_COLOR profile: %q", s)
 		}
 	}
-	if !strings.Contains(okTool, glyphOp) || !strings.Contains(okTool, "✓") || !strings.Contains(okTool, "│") {
-		t.Errorf("ok tool missing glyph/rule fallback:\n%s", okTool)
+	if !strings.Contains(okTool, "Bash") || !strings.Contains(okTool, "ok") || !strings.Contains(okTool, "│") {
+		t.Errorf("ok tool missing text/rule fallback:\n%s", okTool)
 	}
-	if !strings.Contains(errTool, glyphOp) || !strings.Contains(errTool, "✗") || !strings.Contains(errTool, "failed") || !strings.Contains(errTool, "│") {
-		t.Errorf("error tool missing glyph/rule fallback:\n%s", errTool)
+	if !strings.Contains(errTool, "Bash") || !strings.Contains(errTool, "failed") || !strings.Contains(errTool, "│") {
+		t.Errorf("error tool missing text/rule fallback:\n%s", errTool)
 	}
-	if !strings.Contains(receipt, "✓") || !strings.Contains(receipt, "2.1s") {
-		t.Errorf("receipt missing glyph fallback:\n%s", receipt)
+	if !strings.Contains(receipt, "ok") || !strings.Contains(receipt, "2.1s") {
+		t.Errorf("receipt missing status fallback:\n%s", receipt)
 	}
 	if !strings.Contains(tbl, "━") || !strings.Contains(ansi.Strip(tbl), "alpha") {
 		t.Errorf("table missing strong header rule fallback:\n%s", tbl)

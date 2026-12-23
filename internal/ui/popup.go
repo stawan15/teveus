@@ -245,7 +245,7 @@ func (m *Model) popupView() string {
 		if p.hint != "" {
 			lines = append(lines, sLabel.Width(inner).Render(p.hint))
 		}
-		lines = append(lines, "", sAccent.Bold(true).Render(glyphPrompt+" ")+sContent.Render(v)+sAccent.Render("▏"),
+		lines = append(lines, "", sAccent.Bold(true).Render(glyphPrompt+" ")+sContent.Render(v)+sAccent.Render("|"),
 			"", hints("enter", "confirm", "esc", "cancel", "ctrl+u", "clear"))
 		inBox := lipgloss.NewStyle().Border(lipgloss.NormalBorder()).BorderForeground(cAccent).
 			Padding(0, 1).Width(width)
@@ -306,7 +306,7 @@ func (m *Model) popupView() string {
 				q = sContent.Background(cSurfaceHi).Render(termSafe(p.query))
 			}
 			barStyle := lipgloss.NewStyle().Background(cSurfaceHi)
-			barLeft := barStyle.Foreground(cAccent).Bold(true).Render(" "+glyphPrompt+" ") + q + barStyle.Foreground(cAccent).Render("▏")
+			barLeft := barStyle.Foreground(cAccent).Bold(true).Render(" "+glyphPrompt+" ") + q + barStyle.Foreground(cAccent).Render("|")
 			if p.mode == popPicker && title != "" {
 				barLeft = barStyle.Foreground(cText).Bold(true).Render(" "+title) + barStyle.Render("  ") + barLeft
 			}
@@ -387,12 +387,12 @@ func (m *Model) popupView() string {
 
 		marker, lab, dsc := st(sContent).Render("  "), st(sContent), st(sLabel)
 		if sel {
-			marker, lab, dsc = st(sAccent).Bold(true).Render(glyphUser+" "), st(sContent).Bold(true), st(sLabel)
+			marker, lab, dsc = st(sAccent).Bold(true).Render("> "), st(sContent).Bold(true), st(sLabel)
 		}
 		if c.color != "" {
 			lab = st(lipgloss.NewStyle().Foreground(c.color))
 			if sel {
-				marker, lab = st(lipgloss.NewStyle().Foreground(c.color)).Bold(true).Render(glyphUser+" "), lab.Bold(true)
+				marker, lab = st(lipgloss.NewStyle().Foreground(c.color)).Bold(true).Render("> "), lab.Bold(true)
 			}
 		}
 		if held {
@@ -432,9 +432,9 @@ func (m *Model) popupView() string {
 	if len(p.list) > rows {
 		var foot string
 		if p.mcp {
-			foot = hints("↑↓", "select", "space", "on/off", "esc", "close")
+			foot = hints("up/down", "select", "space", "on/off", "esc", "close")
 		} else {
-			foot = hints("↑↓", "select", "enter", "run", "esc", "close")
+			foot = hints("up/down", "select", "enter", "run", "esc", "close")
 		}
 		lines = append(lines, sRule.Render(strings.Repeat("─", max(inner, 1))),
 			sMeta.Render(fmt.Sprintf("%d/%d", p.sel+1, len(p.list)))+sMeta.Render(" · ")+foot)

@@ -27,19 +27,19 @@ func TestReadChainFoldsAndExpandsOnClick(t *testing.T) {
 	m.refresh()
 
 	view := ansi.Strip(m.View())
-	if !strings.Contains(view, "Read ×2") {
+	if !strings.Contains(view, "Read x2") {
 		t.Fatalf("expected folded read chain in transcript:\n%s", view)
 	}
 
 	// Clicking the folded row expands both blocks in the chain.
-	x, y := find(t, m, "Read ×2")
+	x, y := find(t, m, "Read x2")
 	mouse(m, tea.MouseActionPress, tea.MouseButtonLeft, x, y)
 	mouse(m, tea.MouseActionRelease, tea.MouseButtonLeft, x, y)
 	if !b1.open || !b2.open {
 		t.Fatalf("clicking folded read chain should open all blocks: b1=%v b2=%v", b1.open, b2.open)
 	}
 	expanded := ansi.Strip(m.View())
-	if strings.Contains(expanded, "Read ×2") {
+	if strings.Contains(expanded, "Read x2") {
 		t.Fatalf("chain stayed folded after click:\n%s", expanded)
 	}
 }
@@ -109,9 +109,8 @@ func TestSmartApprovalAvoidsDuplicateDiff(t *testing.T) {
 func TestSubagentLiveTelemetryAndRail(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	m := New(Config{Dark: true})
-	m.settings.ShowSide = true
 	m.engine, m.model = "api", "haiku-4-5-20251001"
-	m.Update(tea.WindowSizeMsg{Width: 132, Height: 38})
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 38})
 	m.busy, m.phase = true, "Running Task"
 
 	taskIn, _ := json.Marshal(map[string]any{"description": "Inspect auth flow", "prompt": "check auth"})
@@ -127,7 +126,7 @@ func TestSubagentLiveTelemetryAndRail(t *testing.T) {
 	})
 	m.refresh()
 	view := ansi.Strip(m.View())
-	for _, want := range []string{"Agents", "1 active", "Inspect auth flow", "Grep oauth", "◇ 1 agent"} {
+	for _, want := range []string{"Agents", "1 active", "Inspect auth flow", "Grep oauth", "1 agent"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("missing %q in active subagent view:\n%s", want, view)
 		}
@@ -140,7 +139,7 @@ func TestSubagentLiveTelemetryAndRail(t *testing.T) {
 	})
 	m.refresh()
 	doneView := ansi.Strip(m.View())
-	if !strings.Contains(doneView, "1 done") || !strings.Contains(doneView, "◇ Task") {
+	if !strings.Contains(doneView, "1 done") || !strings.Contains(doneView, "Task") {
 		t.Fatalf("expected completed subagent badge and ◇ Task card:\n%s", doneView)
 	}
 }
@@ -148,9 +147,8 @@ func TestSubagentLiveTelemetryAndRail(t *testing.T) {
 func TestPerTurnReceiptAndTouchedFiles(t *testing.T) {
 	t.Setenv("TEVEUS_CONFIG", t.TempDir())
 	m := New(Config{Dark: true})
-	m.settings.ShowSide = true
 	m.engine, m.model = "api", "haiku-4-5-20251001"
-	m.Update(tea.WindowSizeMsg{Width: 132, Height: 38})
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 38})
 	m.busy = true
 
 	editIn, _ := json.Marshal(map[string]any{

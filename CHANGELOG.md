@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), and versions 
 
 ## [Unreleased]
 
+### Changed
+
+- Layout now uses the full terminal width like a responsive app shell: the slim 26-column rail auto-appears at 140+ columns, the reading column fills the main pane with consistent outer padding instead of a centered narrow island, and header, transcript blocks, composer and status share the same edges so wide screens are used fully while resizing and tiling windows reflow cleanly (rail auto-hides below 140 columns; `ctrl+b` toggles `hideSidebar`). Inline code is now plain warm-yellow text with no background chip, the composer is a plain `> ` line with no box, and decorative glyphs were replaced with plain ASCII text/punctuation (`ok`/`failed`, ASCII spinner/gauge) for a calmer, readable CLI feel.
+
 ## [0.42.1] - 2026-12-23
 
 ### Fixed

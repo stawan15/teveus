@@ -94,7 +94,7 @@ func TestDragPastEdgeAutoScrolls(t *testing.T) {
 
 func TestClickWithoutDragOpensTool(t *testing.T) {
 	m, copied := newSelModel(t)
-	x, y := find(t, m, "▸ Bash") // the transcript tool card
+	x, y := find(t, m, "Bash  go test") // the transcript tool card
 	var tool *block
 	for _, b := range m.blocks {
 		if b.kind == kindTool {

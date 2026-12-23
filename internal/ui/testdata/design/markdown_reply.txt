@@ -4,13 +4,13 @@ Updated the design guide and styles.go.
 
 Changes
 
-▎ Always prefer semantic tokens over faint text for readable results.
+> Always prefer semantic tokens over faint text for readable results.
 
 Code
 
-▎ func greet(name string) string {
-▎     return "hello " + name
-▎ }
+func greet(name string) string {
+    return "hello " + name
+}
 
 • First point that wraps nicely across multiple columns when narrow
 • Second point

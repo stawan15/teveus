@@ -109,16 +109,8 @@ func gutterWidth(plain string, allowTable bool) int {
 		barLen = len("│")
 	case strings.HasPrefix(rest, "┃"):
 		barLen = len("┃")
-	case strings.HasPrefix(rest, "▌"):
-		barLen = len("▌")
-	case strings.HasPrefix(rest, "▎"):
-		barLen = len("▎")
-	case strings.HasPrefix(rest, "▏"):
-		barLen = len("▏")
-	case strings.HasPrefix(rest, "⎿"):
-		barLen = len("⎿")
-	case strings.HasPrefix(rest, "❯"):
-		barLen = len("❯")
+	case strings.HasPrefix(rest, ">"):
+		barLen = len(">")
 	default:
 		return 0
 	}
@@ -285,7 +277,7 @@ func (m *Model) selectWord(p point) {
 		return
 	}
 	word := func(r rune) bool {
-		return !unicode.IsSpace(r) && !strings.ContainsRune("│┃⎿❯▌▸◇()[]{}\"'`,;", r)
+		return !unicode.IsSpace(r) && !strings.ContainsRune("│┃>()[]{}\"'`,;", r)
 	}
 	from, to := p.col, p.col
 	for from > 0 && word(runes[from-1]) {
@@ -440,9 +432,8 @@ func (m *Model) selectedText() string {
 }
 
 var (
-	opHeadRe  = regexp.MustCompile(`^(?:▸|◇|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏])\s+`)
-	opTailRe  = regexp.MustCompile(`\s+(?:✓|✗\s+failed|running)(?:\s+\d+(?:\.\d+)?[sm](?:\d+s)?)?(?:\s+\^O)?$`)
-	receiptRe = regexp.MustCompile(`^✓\s+\d+(?:\.\d+)?[sm](?:\d+s)?(?:\s+·|$)`)
+	opTailRe  = regexp.MustCompile(`\s+(?:ok|failed|running)(?:\s+\d+(?:\.\d+)?[sm](?:\d+s)?)?(?:\s+ctrl\+o)?$`)
+	receiptRe = regexp.MustCompile(`^ok\s+\d+(?:\.\d+)?[sm](?:\d+s)?(?:\s+·|$)`)
 )
 
 // cleanCopiedLedger strips display-only chrome (tool glyphs, status tails,
@@ -454,10 +445,8 @@ func cleanCopiedLedger(lines []string) []string {
 		if receiptRe.MatchString(t) {
 			continue
 		}
-		if opHeadRe.MatchString(t) {
-			cleaned := opHeadRe.ReplaceAllString(t, "")
-			cleaned = opTailRe.ReplaceAllString(cleaned, "")
-			out = append(out, cleaned)
+		if opTailRe.MatchString(t) {
+			out = append(out, opTailRe.ReplaceAllString(t, ""))
 			continue
 		}
 		out = append(out, l)

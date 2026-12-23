@@ -1,11 +1,11 @@
- ▚ TEVEUS  /proj/teveus          AUTO · deepseek-v4.1-flash
+ teveus  /proj/teveus            AUTO · deepseek-v4.1-flash
 ────────────────────────────────────────────────────────────
 
   ┌──────────────────────────────────────────────────────┐
-  │  ❯ type to filter…▏                              18  │
+  │  > type to filter…|                              18  │
   │ ──────────────────────────────────────────────────── │
   │ session                                              │
-  │ ▌ New conversation           clear the tran…  /clear │
+  │ > New conversation           clear the tran…  /clear │
   │   Compact conversation       summarise hi…  /compact │
   │   Resume a conversation…     earlier sessi…  /resume │
   │   Undo last turn             restore files t…  /undo │
@@ -16,7 +16,7 @@
   │ model                                                │
   │   Connect a provider…        API key or bro…  /login │
   │ ──────────────────────────────────────────────────── │
-  │ 1/18 · ↑↓ select · enter run · esc close             │
+  │ 1/18 · up/down select · enter run · esc close        │
   └──────────────────────────────────────────────────────┘
-  ┃ ❯ type a request, @ file, / command, ! shell
-  ❯ choose               ↑↓ select · enter run · esc close
+  > type a request, @ file, / command, ! shell
+  choose            up/down select · enter run · esc close

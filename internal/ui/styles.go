@@ -79,16 +79,12 @@ func themeByName(name string) (Theme, bool) {
 	return themes[0], false
 }
 
-// Restrained Quiet Signal glyphs.
+// Quiet Signal uses plain ASCII punctuation for prompt/queue/gauges.
 const (
-	glyphMark   = "▚"
-	glyphPrompt = "❯"
-	glyphUser   = "▌"
-	glyphOp     = "▸"
-	glyphSub    = "◇"
-	glyphQueue  = "↳"
-	glyphSegOn  = "▰"
-	glyphSegOff = "▱"
+	glyphPrompt = ">"
+	glyphQueue  = ">"
+	glyphSegOn  = "#"
+	glyphSegOff = "."
 )
 
 var (
@@ -143,7 +139,7 @@ func applyTheme(t Theme) {
 	sResultBody = fg(cText)
 	sErrorBody = fg(cRed)
 	sCodeBlock = lipgloss.NewStyle().Background(cSurface).Foreground(cText)
-	sCodeInline = lipgloss.NewStyle().Background(cSurfaceHi).Foreground(cText)
+	sCodeInline = lipgloss.NewStyle().Foreground(cYellow)
 
 	sOpOK = fg(cGreen)
 	sOpErr = fg(cRed).Bold(true)
@@ -234,7 +230,7 @@ func mix(a, b lipgloss.Color, t float64) lipgloss.Color {
 	return lipgloss.Color(fmt.Sprintf("#%02X%02X%02X", lerp(r1, r2, t), lerp(g1, g2, t), lerp(b1, b2, t)))
 }
 
-// bar draws a segmented instrument gauge (▰▰▱▱) for a 0..1 fraction with no gradients.
+// bar draws a plain ASCII gauge (####....) for a 0..1 fraction.
 func bar(frac float64, width int) string {
 	return segGauge(frac, width)
 }

@@ -37,7 +37,7 @@ func (m *Model) pruneSessions() tea.Cmd {
 
 func (m *Model) openPurge() {
 	m.openPicker("Delete teveus's saved data?", []choice{
-		{label: "Delete conversations and prompt history", desc: "saved conversations (/resume) and ↑ history · keys and settings stay",
+		{label: "Delete conversations and prompt history", desc: "saved conversations (/resume) and prompt history · keys and settings stay",
 			run: func(m *Model) tea.Cmd {
 				err1 := os.RemoveAll(sessionDir())
 				err2 := os.Remove(filepath.Join(configDir(), "history.json"))
@@ -45,7 +45,7 @@ func (m *Model) openPurge() {
 				if err1 != nil || (err2 != nil && !os.IsNotExist(err2)) {
 					m.note("couldn't delete everything; see "+configDir(), false)
 				} else {
-					m.note("✓ deleted saved conversations and prompt history", true)
+					m.note("deleted saved conversations and prompt history", true)
 				}
 				return nil
 			}},

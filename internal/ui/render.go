@@ -98,7 +98,7 @@ type mdCode struct {
 }
 
 // extractCodeBlocks renders fenced code blocks separately so each line gets a
-// consistent subtle left rule ("▎ ") and surface band without losing Chroma
+// consistent surface band without losing Chroma
 // syntax highlighting. Skipped inside kindCmdOut so blocks never double-bar.
 func (r *renderer) extractCodeBlocks(src string, width int, inCmdOut bool) (string, []mdCode) {
 	if inCmdOut || !strings.Contains(src, "```") {
@@ -135,8 +135,8 @@ func (r *renderer) extractCodeBlocks(src string, width int, inCmdOut bool) (stri
 }
 
 func (r *renderer) renderCodeBlock(blockSrc string, width int) string {
-	// Wrap code blocks with room for the "▎ " left rule so Glamour breaks
-	// long lines cleanly on word boundaries instead of leaving orphan chars.
+	// Wrap code blocks with a small padded surface so Glamour breaks long
+	// lines cleanly on word boundaries instead of leaving orphan chars.
 	if r.mdCode == nil {
 		md, err := glamour.NewTermRenderer(
 			glamour.WithStyles(markdownStyle(false)),
@@ -153,8 +153,6 @@ func (r *renderer) renderCodeBlock(blockSrc string, width int) string {
 		return blockSrc
 	}
 	rawLines := strings.Split(rendered, "\n")
-	// Glamour pads empty lines around fenced code blocks with background spaces;
-	// trim those outer blank lines so the left rule wraps only the code itself.
 	for len(rawLines) > 0 && strings.TrimSpace(ansi.Strip(rawLines[0])) == "" {
 		rawLines = rawLines[1:]
 	}
@@ -164,17 +162,15 @@ func (r *renderer) renderCodeBlock(blockSrc string, width int) string {
 	if len(rawLines) == 0 {
 		return ""
 	}
-	// Prefix with a quiet left rule on the code surface and keep lines within width.
-	bar := sRule.Background(cSurface).Render("▎") + sCodeBlock.Render(" ")
-	inner := max(width-2, 4)
+	// A plain Surface band with no decorative side glyph; code stays flush
+	// with the same left edge as prose.
+	inner := max(width, 4)
 	var out []string
 	for _, l := range rawLines {
 		l = strings.ReplaceAll(l, "\t", "    ")
-		// Drop trailing whitespace/blank-padding before wrapping so expanding
-		// tabs never pushes Glamour's right-padding spaces onto a blank line.
 		plainR := strings.TrimRight(ansi.Strip(l), " ")
 		if plainR == "" {
-			out = append(out, bar+sCodeBlock.Render(strings.Repeat(" ", inner)))
+			out = append(out, sCodeBlock.Render(strings.Repeat(" ", inner)))
 			continue
 		}
 		if rw := ansi.StringWidth(plainR); rw < ansi.StringWidth(l) {
@@ -196,7 +192,7 @@ func (r *renderer) renderCodeBlock(blockSrc string, width int) string {
 			if w := ansi.StringWidth(piece); w < inner {
 				piece += sCodeBlock.Render(strings.Repeat(" ", inner-w))
 			}
-			out = append(out, bar+piece)
+			out = append(out, piece)
 		}
 	}
 	return strings.Join(out, "\n")
@@ -381,7 +377,7 @@ func markdownStyle(inCmdOut bool) glamansi.StyleConfig {
 	st.H4.Prefix = ""
 	st.H5.Prefix = ""
 	st.H6.Prefix = ""
-	st.BlockQuote.IndentToken = str("▎ ")
+	st.BlockQuote.IndentToken = str("> ")
 	st.BlockQuote.Color = str(theme.Dim)
 	st.BlockQuote.Italic = boolPtr(false)
 	st.Link.Color = str(theme.Accent)
@@ -390,8 +386,8 @@ func markdownStyle(inCmdOut bool) glamansi.StyleConfig {
 	st.LinkText.Underline = boolPtr(true)
 	st.Code.Prefix = ""
 	st.Code.Suffix = ""
-	st.Code.Color = str(theme.Text)
-	st.Code.BackgroundColor = str(theme.SurfaceHi)
+	st.Code.Color = str(theme.Yellow)
+	st.Code.BackgroundColor = nil
 	st.CodeBlock.Color = str(theme.Text)
 	st.CodeBlock.BackgroundColor = str(theme.Surface)
 	st.HorizontalRule.Color = str(theme.Border)
@@ -429,13 +425,17 @@ func markdownStyle(inCmdOut bool) glamansi.StyleConfig {
 func boolPtr(b bool) *bool { return &b }
 
 func renderUserCard(text string, width int) string {
-	bar := sAccent.Background(cSurface).Bold(true).Render(glyphUser)
-	space := sUser.Render(" ")
+	lead := sAccent.Background(cSurface).Bold(true).Render("> ")
+	cont := sUser.Render("  ")
 	bodyW := max(width-2, 1)
 	rendered := sUser.Width(bodyW).Render(termSafe(text))
 	lines := strings.Split(rendered, "\n")
 	for i, l := range lines {
-		lines[i] = bar + space + l
+		if i == 0 {
+			lines[i] = lead + l
+		} else {
+			lines[i] = cont + l
+		}
 	}
 	return strings.Join(lines, "\n")
 }
@@ -450,7 +450,7 @@ func (r *renderer) render(b *block, width int) string {
 		out = renderUserCard(b.text, width)
 	case kindAssistant:
 		if b.streaming {
-			out = r.streamingText(b, width) + sAccent.Render(" ▍")
+			out = r.streamingText(b, width) + sAccent.Render(" |")
 		} else {
 			expand := (r.expand && !b.closed) || b.open
 			out, b.hasFold = r.markdownBlock(termSafe(b.text), width, expand, false)
@@ -460,7 +460,7 @@ func (r *renderer) render(b *block, width int) string {
 	case kindInfo:
 		out = sLabel.Width(width).Render(termSafe(b.text))
 	case kindError:
-		out = sErrorBody.Width(width).Render("✗ " + termSafe(b.text))
+		out = sErrorBody.Width(width).Render("error: " + termSafe(b.text))
 	case kindTurnEnd:
 		out = renderTurnReceipt(termSafe(b.text), width)
 	case kindCmdOut:
@@ -585,24 +585,7 @@ func (r *renderer) tool(b *block, width int) string {
 	if b.nested {
 		indent = "      "
 	}
-	var icon string
 	isSub := !b.nested && (b.name == "Task" || b.name == "Agent")
-	switch b.state {
-	case toolRunning:
-		if isSub {
-			icon = sAccent2.Render(r.spin)
-		} else {
-			icon = sAccent.Render(r.spin)
-		}
-	case toolDone:
-		if isSub {
-			icon = sAccent2.Render(glyphSub)
-		} else {
-			icon = sGreen.Render(glyphOp)
-		}
-	case toolFailed:
-		icon = sRed.Render(glyphOp)
-	}
 
 	var tail string
 	if isSub && (b.subTools > 0 || b.subTokIn+b.subTokOut > 0) {
@@ -617,9 +600,9 @@ func (r *renderer) tool(b *block, width int) string {
 	}
 	switch b.state {
 	case toolDone:
-		tail += "  " + sOpOK.Render("✓")
+		tail += "  " + sOpOK.Render("ok")
 	case toolFailed:
-		tail += "  " + sOpErr.Render("✗ failed")
+		tail += "  " + sOpErr.Render("failed")
 	case toolRunning:
 		tail += "  " + sOpRun.Render("running")
 	}
@@ -636,7 +619,7 @@ func (r *renderer) tool(b *block, width int) string {
 	if isSub {
 		toolStyle = sAccent2.Bold(true)
 	}
-	headPrefix := icon + " " + toolStyle.Render(displayName(b.name))
+	headPrefix := toolStyle.Render(displayName(b.name))
 	head := headPrefix
 	if s := r.summary(b.name, b.input); s != "" {
 		// Budget summary width against prefix and trailing status/duration so
@@ -664,7 +647,7 @@ func (r *renderer) tool(b *block, width int) string {
 }
 
 // renderTurnReceipt draws one quiet line closing a turn:
-// ✓ 2.9s · 2 tools · 1.2k in / 180 out · 63% cached
+// ok  2.9s · 2 tools · 1.2k in / 180 out · 63% cached
 func renderTurnReceipt(text string, width int) string {
 	parts := strings.Split(text, " · ")
 	styled := make([]string, 0, len(parts))
@@ -678,7 +661,7 @@ func renderTurnReceipt(text string, width int) string {
 			styled = append(styled, sMeta.Render(p))
 		}
 	}
-	return fitWidth(sOpOK.Render("✓ ")+strings.Join(styled, sMeta.Render(" · ")), width)
+	return fitWidth(sOpOK.Render("ok")+sMeta.Render("  ")+strings.Join(styled, sMeta.Render(" · ")), width)
 }
 
 // styleSummary highlights filenames while keeping parent directories quiet,
@@ -717,7 +700,7 @@ func (r *renderer) renderReadChain(chain []*block, width int) string {
 			break
 		}
 	}
-	head := sGreen.Render(glyphOp) + " " + sTool.Render(fmt.Sprintf("%s ×%d", label, len(chain)))
+	head := sTool.Render(fmt.Sprintf("%s x%d", label, len(chain)))
 	var items []string
 	var totalDur time.Duration
 	for _, b := range chain {
@@ -733,9 +716,9 @@ func (r *renderer) renderReadChain(chain []*block, width int) string {
 			items = append(items, sLabel.Render(truncate(s, 22)))
 		}
 	}
-	suffix := sMeta.Render("  ^O")
+	suffix := sMeta.Render("  ctrl+o")
 	if totalDur >= 200*time.Millisecond {
-		suffix = sMeta.Render(fmt.Sprintf("  %.1fs  ^O", totalDur.Seconds()))
+		suffix = sMeta.Render(fmt.Sprintf("  %.1fs  ctrl+o", totalDur.Seconds()))
 	}
 	avail := width - ansi.StringWidth(head) - ansi.StringWidth(suffix) - 2
 	var shown []string
@@ -993,11 +976,11 @@ func taskLines(tasks []task) []string {
 		content := t.subject
 		switch t.status {
 		case "completed":
-			out = append(out, sGreen.Render("☑ ")+sMeta.Strikethrough(true).Render(content))
+			out = append(out, sGreen.Render("[x] ")+sMeta.Strikethrough(true).Render(content))
 		case "in_progress":
-			out = append(out, sAccent.Render("◐ ")+sBold.Render(content))
+			out = append(out, sAccent.Render("[>] ")+sBold.Render(content))
 		default:
-			out = append(out, sContent.Render("☐ "+content))
+			out = append(out, sContent.Render("[ ] "+content))
 		}
 	}
 	return out
@@ -1176,7 +1159,7 @@ func lineWidth(s string) int {
 			i++
 		case c == 0xe2 && i+2 < len(s) && ((s[i+1] == 0x94 && s[i+2] >= 0x80 && s[i+2] <= 0x83) || (s[i+1] == 0x96 && (s[i+2] >= 0x8c && s[i+2] <= 0x8e || s[i+2] == 0x9a || s[i+2] == 0xb0 || s[i+2] == 0xb1 || s[i+2] == 0xb8)) || (s[i+1] == 0x97 && (s[i+2] == 0x86 || s[i+2] == 0x87)) || (s[i+1] == 0x9d && s[i+2] == 0xaf) || (s[i+1] == 0x86 && (s[i+2] == 0x91 || s[i+2] == 0x93 || s[i+2] == 0xb3)) || (s[i+1] == 0x9c && (s[i+2] == 0x93 || s[i+2] == 0x97)) || (s[i+1] == 0x80 && s[i+2] == 0xa2)):
 			// Fast path for 1-cell box-drawing rules/bars and glyphs
-			// (─━│┃▌▍▎▚▰▱▸◆◇❯↑↓↳✓✗•), avoiding a grapheme walk in ansi.StringWidth.
+			// box-drawing rules/bars and common one-cell punctuation, avoiding a grapheme walk.
 			w++
 			i += 2
 		default:

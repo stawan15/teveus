@@ -11,7 +11,7 @@ func (m *Model) openHelp() {
 		{"Basics", "enter", "send your message"},
 		{"Basics", "shift+enter", "new line in the message (or ctrl+j)"},
 		{"Basics", "ctrl+v", "paste an image (or drop an image file)"},
-		{"Basics", "↑ ↓", "previous messages"},
+		{"Basics", "up/down", "previous messages"},
 		{"Basics", "esc esc", "stop the current task"},
 		{"Basics", "ctrl+c ctrl+c", "quit"},
 		{"Find anything", "ctrl+k", "command palette: every action"},
@@ -32,7 +32,7 @@ func (m *Model) openHelp() {
 		{"Read & copy", "ctrl+y", "copy the last reply"},
 		{"Read & copy", "click a tool", "open or close its output"},
 		{"Read & copy", "ctrl+o", "open or close all tool output"},
-		{"Read & copy", "wheel / shift+↑ ↓ / pgup pgdn", "scroll the conversation"},
+		{"Read & copy", "wheel / shift+up/down / pgup pgdn", "scroll the conversation"},
 		{"Look & feel", "/settings", "all preferences"},
 		{"Look & feel", "/theme", "colours (incl. high contrast)"},
 		{"Look & feel", "ctrl+b", "show or hide the sidebar"},
@@ -61,7 +61,7 @@ func (m *Model) openSettingsAt(sel int) {
 		run                 func(m *Model) tea.Cmd
 	}{
 		{"Experience", "Theme", theme.Name, func(m *Model) tea.Cmd { m.openThemePicker(); return nil }},
-		{"Layout", "Sidebar", onOff(m.settings.ShowSide), func(m *Model) tea.Cmd { return m.toggleSidebar() }},
+		{"Layout", "Sidebar", onOff(m.sidebarVisible()), func(m *Model) tea.Cmd { return m.toggleSidebar() }},
 		{"Layout", "Tool output expanded", onOff(m.r.expand), func(m *Model) tea.Cmd { return m.toggleDetails() }},
 		{"Layout", "Mouse (scroll, select, click)", onOff(!m.settings.NoMouse), func(m *Model) tea.Cmd { return m.toggleMouse() }},
 		{"AI", "Model", orDefault(shortModel(m.model)), func(m *Model) tea.Cmd { m.openModelPicker(); return nil }},

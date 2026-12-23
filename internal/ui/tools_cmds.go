@@ -77,11 +77,11 @@ func (m *Model) handleShell(r shellResultMsg) {
 	if len(out) > 20000 {
 		out = out[:10000] + "\n… (truncated) …\n" + out[len(out)-10000:]
 	}
-	status := "✓"
+	status := "ok"
 	state := toolDone
 	res := out
 	if r.err != nil {
-		status = "✗ " + r.err.Error()
+		status = "failed: " + r.err.Error()
 		state = toolFailed
 		if res != "" {
 			res = r.err.Error() + "\n" + res

@@ -36,7 +36,7 @@ func TestOpenCodeStatusShowsSavedPlan(t *testing.T) {
 	if err := s.Save("opencode", agent.Credential{Key: "k", BaseURL: "https://opencode.ai/inference/go"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := providerStatus(s, p); got != "✓ OpenCode Go" {
+	if got, _ := providerStatus(s, p); got != "OpenCode Go" {
 		t.Fatalf("status = %q", got)
 	}
 }

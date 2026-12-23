@@ -188,7 +188,7 @@ func (m *Model) sessionState(i int) (title string, busy, waiting bool) {
 }
 
 // tabStrip is one line under the header, shown only with two or more
-// sessions: ● marks one that is working, ! one waiting for approval.
+// sessions: a spinner marks one that is working, ! one waiting for approval.
 func (m *Model) tabStrip() string {
 	n := len(m.sessions)
 	if n < 2 {

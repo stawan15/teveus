@@ -147,7 +147,7 @@ func (m *Model) handleUpdate(msg updateMsg) tea.Cmd {
 		return nil // a daily check that fails stays quiet
 	case msg.latest == "":
 		if msg.asked {
-			m.note("✓ teveus "+m.cfg.Version+" is the latest version", true)
+			m.note("teveus "+m.cfg.Version+" is the latest version", true)
 		}
 		return nil
 	}
@@ -171,7 +171,7 @@ func (m *Model) askUpdate(msg updateMsg) {
 			body = append(body, sDim.Render(fmt.Sprintf("  … and %d more · %s", len(msg.notes)-6, releasesPage)))
 			break
 		}
-		dot := lipgloss.NewStyle().Foreground(dots[i%len(dots)]).Render("  ◆ ")
+		dot := lipgloss.NewStyle().Foreground(dots[i%len(dots)]).Render("  - ")
 		body = append(body, dot+inlineCode(n))
 	}
 	cs := []choice{

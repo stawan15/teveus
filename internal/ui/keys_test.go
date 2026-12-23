@@ -118,10 +118,10 @@ func TestTurnsAreSeparatedByARule(t *testing.T) {
 		if strings.Contains(p, "────────") {
 			t.Fatalf("unexpected heavy ledger rule between turns: %q", p)
 		}
-		if strings.Contains(p, "✓ 2.1s") {
+		if strings.Contains(p, "ok  2.1s") {
 			receiptIdx = i
 		}
-		if strings.Contains(p, "▌ two") {
+		if strings.Contains(p, "> two") {
 			secondUserIdx = i
 		}
 	}

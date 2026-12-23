@@ -28,13 +28,13 @@ func TestInputBoxFollowsItsContents(t *testing.T) {
 	two := m.inputView()
 
 	m.setMode("plan")
-	if got := m.inputView(); got == two {
-		t.Fatal("the mode label did not change the box")
+	if got := m.inputView(); got != two {
+		t.Fatal("the plain composer should not box the mode label")
 	}
 	mode := m.inputView()
 
 	m.w = 100
 	if got := m.inputView(); got == mode {
-		t.Fatal("a resize did not change the box")
+		t.Fatal("a resize did not change the composer")
 	}
 }
